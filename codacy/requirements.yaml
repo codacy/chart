@@ -20,74 +20,78 @@ dependencies:
     global.metricsdb.create, global.filestoredb.create, global.jobsdb.create
 
 
+# vNext: the -sh components merged on 2026-11-28 are pinned to their exact incubator versions, so this branch
+# installs what the forks' master pipelines published. The release promotes these versions to stable (never earlier:
+# 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. engine-sh, crow-sh, the
+# SPA and the new services aren't published from a vNext pipeline yet and keep the stable entry.
 - name: codacy-ingress-sh
   alias: codacy-ingress
-  version: ">=0.1.0"
-  repository: https://charts.codacy.com/stable
+  version: "0.4.0"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-ingress-sh.git
   condition: codacy-ingress.create
 
 - name: portal-sh
   alias: portal
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.0"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/portal-sh.git
   condition: portal.create
 
 - name: ragnaros-sh
   alias: ragnaros
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "3.0.2"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/ragnaros-sh.git
   condition: ragnaros.create
 
 - name: remote-provider-service-sh
   alias: remote-provider-service
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.2.2"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/remote-provider-service-sh.git
   condition: remote-provider-service.create
 
 # One repository listener per Git provider (each serves its provider's queue)
 - name: listener-sh
   alias: listener-github
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-github.create
 
 - name: listener-sh
   alias: listener-gitlab
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-gitlab.create
 
 - name: listener-sh
   alias: listener-bitbucket
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-bitbucket.create
 
 - name: listener-sh
   alias: listener-github-enterprise
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-github-enterprise.create
 
 - name: listener-sh
   alias: listener-gitlab-enterprise
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-gitlab-enterprise.create
 
 - name: listener-sh
   alias: listener-bitbucket-enterprise
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.1.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-bitbucket-enterprise.create
 
@@ -100,22 +104,22 @@ dependencies:
 
 - name: codacy-tools-sh
   alias: codacy-tools
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.0.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-tools-sh.git
   condition: codacy-tools.create
 
 - name: codacy-api-sh
   alias: codacy-api
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "2.2.1"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-website-sh.git
   condition: codacy-api.create
 
 - name: worker-manager-sh
   alias: worker-manager
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "3.0.2"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/worker-manager-sh.git
   condition: worker-manager.create
 
