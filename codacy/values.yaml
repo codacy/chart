@@ -104,7 +104,8 @@ global:
   workerManager:
     workers:
       config:
-        imageVersion: stable
+        # vNext: the worker codacy-worker-sh's master published with the merged stack (stable is still 17.x's worker)
+        imageVersion: sh-2.1.1
         javaOpts: '-XX:MinRAMPercentage=50.0 -XX:MaxRAMPercentage=90.0'
         inactivityTimeout: 30
         # Each analysis tool's container. Byte counts are strings: Helm renders large YAML numbers as floats (1e+09),
