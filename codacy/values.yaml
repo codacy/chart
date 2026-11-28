@@ -511,6 +511,10 @@ rabbitmq-ha:
     existingSecret: rabbitmq-load-definition
   extraConfiguration: |
     management.load_definitions = /app/load_definition.json
+  # Restarts RabbitMQ once on the upgrade that adds the user to rabbitmq-secret.yaml, so an install whose broker already
+  # rejects global.rabbitmq.rabbitmqPassword picks it up. Password changes restart it anyway (the subchart's checksum/secret).
+  podAnnotations:
+    codacy.com/load-definition: "with-user"
 
 postgres:
   fullnameOverride: codacy-postgres
