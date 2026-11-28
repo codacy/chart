@@ -66,8 +66,16 @@ spec:
               # one line per database: host port user database password-variable
               while read -r host port user name pw; do
                 [ -n "$host" ] || continue
-                export PGHOST=$host PGPORT=$port PGUSER=$user PGDATABASE=postgres PGPASSWORD=$(printenv "$pw")
+                export PGHOST=$host PGPORT=$port PGUSER=$user PGPASSWORD=$(printenv "$pw")
                 until pg_isready -q -t 5; do echo "waiting for $host:$port..."; sleep 5; done
+                # A database to connect to for the checks: not every managed Postgres has "postgres" (DigitalOcean's has
+                # defaultdb), and a failed connection must not read as a missing database
+                PGDATABASE=""
+                for maint in postgres template1 defaultdb {{ .Values.global.defaultdb.postgresqlDatabase | default "accounts" }}; do
+                  if PGDATABASE=$maint psql -tAc "select 1" >/dev/null 2>&1; then PGDATABASE=$maint; break; fi
+                done
+                [ -n "$PGDATABASE" ] || { echo "can't connect to any database on $host:$port as $user" >&2; exit 1; }
+                export PGDATABASE
                 if [ "$(psql -tAc "select 1 from pg_database where datname = '$name'")" = "1" ]; then
                   echo "database $name on $host: exists"
                 elif psql -v ON_ERROR_STOP=1 -qc "CREATE DATABASE \"$name\""; then
