@@ -81,3 +81,7 @@ ai-inventory-service:
 valkey:
   maxMemory: 48mb
   resources: { requests: { memory: 16Mi }, limits: { memory: 96Mi } }
+
+# microk8s keeps the kubelet's files under its snap
+toolSeccompProfile:
+  kubeletRootDir: /var/snap/microk8s/common/var/lib/kubelet

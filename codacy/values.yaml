@@ -326,13 +326,29 @@ componentSettings:
   dbPool:
     maximumPoolSize: 10
     minimumIdle: 1
-  # Analysis workers' work volume: claim (a volume from the default StorageClass) or nfs (an NFS sidecar, as in 17.x)
+  # Analysis workers' work volume, which the tool pods mount:
+  #  claim: a volume from the default StorageClass. Single-node clusters only: the tool pods prefer the worker's node but
+  #         aren't held to it, and on another node they fail with "Multi-Attach error"
+  #  nfs:   an NFS sidecar in the worker pod, as in 17.x. Any number of nodes; needs privileged pods, an NFS client on the
+  #         nodes and permission for the worker to create PersistentVolumes
   workerVolumeType: claim
   # Worker pods older than this are deleted whatever their state: keep it above your longest analysis
   workerPodLifespanMinutes: 720
   # SPA features whose services this chart doesn't run (Jira and Slack integrations, outbound webhooks, DAST, audit
   # logs). The SPA doesn't call them and hides their pages; drop one from the list when you run its service yourself
   spaUnavailableFeatures: [jira, slack, webhooks, dast, auditLogs]
+
+# Codacy's seccomp profile for the analysis tool pods, which the worker starts with the Localhost profile
+# profiles/tool-profile.json. A DaemonSet copies it onto every node (templates/worker/tool-seccomp-profile.yaml); it needs
+# a hostPath volume and root. Where Pod Security or a policy engine forbids that, set install: false and put this chart's
+# files/seccomp/tool-profile.json at <kubeletRootDir>/seccomp/profiles/tool-profile.json on every node yourself
+toolSeccompProfile:
+  install: true
+  # The same image the worker pods' init container uses
+  image: busybox:1.31
+  # The kubelet's --root-dir: /var/lib/kubelet on EKS, k3s and kubeadm clusters; /var/snap/microk8s/common/var/lib/kubelet
+  # on microk8s
+  kubeletRootDir: /var/lib/kubelet
 
 # One-time steps when upgrading a 17.x install
 upgrade:

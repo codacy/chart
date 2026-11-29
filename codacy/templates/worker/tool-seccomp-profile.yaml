@@ -1,0 +1,100 @@
+{{- /*
+Codacy's seccomp profile for the analysis tool pods. The worker starts every tool pod with the Localhost profile
+`profiles/tool-profile.json`, which the kubelet reads from the node (<kubelet root>/seccomp/profiles/tool-profile.json).
+On a node without it the tool container never starts: CreateContainerError, "cannot load seccomp profile". Codacy's cloud
+installs it with its EKS cluster; nothing did for self-hosted.
+
+This DaemonSet copies files/seccomp/tool-profile.json onto every node, tainted ones included, and a change to the profile
+rolls it out again. It needs a hostPath volume and root, so a namespace that enforces the "baseline" or "restricted" Pod
+Security level, or a policy engine that forbids hostPath, rejects it: there, set toolSeccompProfile.install=false and
+put the profile on the nodes another way. The profile is a copy of Codacy's cloud one; keep it in sync.
+*/}}
+{{- if .Values.toolSeccompProfile.install }}
+{{- $profile := .Files.Get "files/seccomp/tool-profile.json" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codacy-tool-seccomp-profile
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+data:
+  tool-profile.json: |-
+{{ $profile | indent 4 }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: codacy-tool-seccomp-profile
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tool-seccomp-profile
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tool-seccomp-profile
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        checksum/profile: {{ $profile | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 1
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      # Tool pods can run on any node the worker's can, so the profile goes everywhere
+      tolerations:
+        - operator: Exists
+      initContainers:
+        # Writes the profile next to a temporary name and renames it, so the kubelet never reads half a file
+        - name: install
+          image: {{ .Values.toolSeccompProfile.image | quote }}
+          command:
+            - sh
+            - -ec
+            - |
+              mkdir -p /host/profiles
+              cp /profile/tool-profile.json /host/profiles/.tool-profile.json.tmp
+              mv /host/profiles/.tool-profile.json.tmp /host/profiles/tool-profile.json
+              echo "installed $(wc -c < /host/profiles/tool-profile.json) bytes at {{ .Values.toolSeccompProfile.kubeletRootDir }}/seccomp/profiles/tool-profile.json"
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { memory: 32Mi }
+          volumeMounts:
+            - { name: profile, mountPath: /profile, readOnly: true }
+            - { name: seccomp, mountPath: /host }
+      containers:
+        # Only keeps the pod running, so that new nodes get the profile; the work is the init container's
+        - name: idle
+          image: {{ .Values.toolSeccompProfile.image | quote }}
+          command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 3600 & wait; done"]
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 1m, memory: 4Mi }
+            limits: { memory: 16Mi }
+      volumes:
+        - name: profile
+          configMap:
+            name: codacy-tool-seccomp-profile
+        - name: seccomp
+          hostPath:
+            path: {{ .Values.toolSeccompProfile.kubeletRootDir }}/seccomp
+            type: DirectoryOrCreate
+{{- end }}
