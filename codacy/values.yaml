@@ -368,10 +368,10 @@ logging:
     tolerations: []
   supportBundles:
     enabled: true
-    # Built from images/support-bundle in codacy-self-hosted-sh
+    # Published by codacy-sh/codacy-support-bundle-sh's pipeline (private on Docker Hub, like the other codacy/*-sh images)
     image:
       repository: codacy/codacy-support-bundle-sh
-      tag: "0.1.1"
+      tag: "sh-0.0.1"
       pullPolicy: IfNotPresent
     bucket: support-bundles
     retentionDays: 14
