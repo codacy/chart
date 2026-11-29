@@ -22,7 +22,7 @@ dependencies:
 
 # vNext: the -sh components merged on 2026-11-28 are pinned to their exact incubator versions, so this branch
 # installs what the forks' master pipelines published. The release promotes these versions to stable (never earlier:
-# 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. crow-sh and the new
+# 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. crow-sh and the other new
 # services aren't published from a vNext pipeline yet and keep the stable entry.
 - name: codacy-ingress-sh
   alias: codacy-ingress
@@ -141,8 +141,8 @@ dependencies:
 
 - name: seat-service-sh
   alias: seat-service
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "1.0.0"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/seat-service-sh.git
   condition: seat-service.create
 
