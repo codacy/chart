@@ -191,6 +191,10 @@ CONFIG_FORCE_codacy_workers_unmanagedPodTimeoutMinutes: "15"
 CONFIG_FORCE_codacy_features_issueSuggestions: "false"
 CONFIG_FORCE_codacy_features_clone_readLegacyTables: "false"
 CONFIG_FORCE_codacy_worker_pod_volume_type: {{ .Values.componentSettings.workerVolumeType | quote }}
+# The workers' NFS sidecar (volume type nfs): codacy/nfs-ganesha-sh is cloud's image with its open-file limit capped,
+# without which it is OOM-killed on nodes that give containers ~1e9 open files
+CONFIG_FORCE_codacy_worker_pod_nfs_imageName: {{ .Values.componentSettings.workerNfsImage.repository | quote }}
+CONFIG_FORCE_codacy_worker_pod_nfs_imageVersion: {{ .Values.componentSettings.workerNfsImage.tag | quote }}
 CONFIG_FORCE_db_jobs_maximumPoolSize: {{ .Values.componentSettings.dbPool.maximumPoolSize | quote }}
 CONFIG_FORCE_db_jobs_minimumIdle: {{ .Values.componentSettings.dbPool.minimumIdle | quote }}
 CONFIG_FORCE_db_jobs_numThreads: {{ .Values.componentSettings.dbPool.maximumPoolSize | quote }}

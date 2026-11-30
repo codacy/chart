@@ -327,11 +327,15 @@ componentSettings:
     maximumPoolSize: 10
     minimumIdle: 1
   # Analysis workers' work volume, which the tool pods mount:
+  #  nfs:   an NFS sidecar in the worker pod, as in Codacy's cloud and 17.x. Any number of nodes; needs privileged pods,
+  #         an NFS client on the nodes and permission for the worker to create PersistentVolumes
   #  claim: a volume from the default StorageClass. Single-node clusters only: the tool pods prefer the worker's node but
   #         aren't held to it, and on another node they fail with "Multi-Attach error"
-  #  nfs:   an NFS sidecar in the worker pod, as in 17.x. Any number of nodes; needs privileged pods, an NFS client on the
-  #         nodes and permission for the worker to create PersistentVolumes
-  workerVolumeType: claim
+  workerVolumeType: nfs
+  # The NFS sidecar's image (nfs mode): cloud's codacy/nfs-ganesha with its open-file limit capped (codacy-sh/nfs-ganesha-sh)
+  workerNfsImage:
+    repository: codacy/nfs-ganesha-sh
+    tag: sh-0.0.1
   # Worker pods older than this are deleted whatever their state: keep it above your longest analysis
   workerPodLifespanMinutes: 720
   # SPA features whose services this chart doesn't run (Jira and Slack integrations, outbound webhooks, DAST, audit
@@ -514,9 +518,13 @@ rabbitmq-ha:
   global:
     imagePullSecrets:
       - docker-credentials
+  # bitnami's RabbitMQ 3.8.35 (the broker 17.x ran) with the delayed-message-exchange plugin (codacy-sh/rabbitmq-sh):
+  # engine, portal and coverage-service declare `codacy.delayed.topic`, an x-delayed-message exchange, and without the
+  # plugin their RabbitMQ setup stops there. Changing the image restarts the broker once
   image:
-    repository: bitnamilegacy/rabbitmq
-    tag: "3.8.35-debian-11-r5"
+    repository: codacy/rabbitmq-sh
+    tag: "sh-0.0.1"
+  extraPlugins: "rabbitmq_auth_backend_ldap rabbitmq_delayed_message_exchange"
   auth:
     existingErlangSecret: codacy-rabbitmq-erlang-cookie
     username: rabbitmq-codacy
