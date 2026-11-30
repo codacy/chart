@@ -169,7 +169,7 @@ dependencies:
 
 - name: srm-service-sh
   alias: srm-service
-  version: "1.0.0"
+  version: "1.0.1"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/srm-service-sh.git
   condition: srm-service.create
