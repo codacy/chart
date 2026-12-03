@@ -78,6 +78,11 @@ worker-manager:
 codacy-tools:
   replicaCount: 1
   resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+crow:
+  # 17.x's monitoring UI: a small Play app; requests only, so its JVM keeps sizing itself as it does today
+  resources:
+    requests: { cpu: 10m, memory: 384Mi }
+
 ragnaros:
   resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
 listener-github: &listener

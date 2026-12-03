@@ -525,6 +525,16 @@ rabbitmq-ha:
     repository: codacy/rabbitmq-sh
     tag: "sh-0.0.1"
   extraPlugins: "rabbitmq_auth_backend_ldap rabbitmq_delayed_message_exchange"
+  # Without requests the broker is BestEffort, the lowest CPU priority: on a busy node its liveness check
+  # (rabbitmq-diagnostics, an Erlang VM of its own) took over two minutes against a 20 s timeout, so a healthy broker
+  # was killed again and again. No memory limit: RabbitMQ 3.8 sizes its memory alarm from the host, not the container
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+  # Erlang's schedulers busy-wait for work by default, which shows as constant CPU use in a container that shares
+  # its node; the broker loses nothing measurable without it
+  extraEnvVars:
+    - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
+      value: "+sbwt none +sbwtdcpu none +sbwtdio none"
   auth:
     existingErlangSecret: codacy-rabbitmq-erlang-cookie
     username: rabbitmq-codacy
