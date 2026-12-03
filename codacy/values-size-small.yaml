@@ -4,6 +4,9 @@
 #   helm upgrade --install codacy codacy/codacy -f values-production.yaml -f values-size-small.yaml
 # JVM heap is a share of each container's limit (MaxRAMPercentage), so a limit change moves the heap with it. The flags
 # work on every JDK the images use: serial GC, C1 only and capped code cache and metaspace trade peak speed for memory.
+# The CPU requests (mostly 50-100m) assume nodes that run only Codacy. On nodes shared with other workloads, where
+# requests decide who gets CPU under contention, the JVMs start too slowly for their liveness probes and restart in a
+# loop (seen on a shared 4-node cluster); there, leave this profile out or raise the requests.
 
 global:
   workerManager:
@@ -78,11 +81,6 @@ worker-manager:
 codacy-tools:
   replicaCount: 1
   resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
-crow:
-  # 17.x's monitoring UI: a small Play app; requests only, so its JVM keeps sizing itself as it does today
-  resources:
-    requests: { cpu: 10m, memory: 384Mi }
-
 ragnaros:
   resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
 listener-github: &listener

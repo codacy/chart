@@ -104,7 +104,7 @@ spec:
           {{- include "codacy.logs.restrictedContainer" . | nindent 10 }}
           ports: [{ name: http, containerPort: 8080 }]
           readinessProbe: { tcpSocket: { port: http }, periodSeconds: 10 }
-          resources: { requests: { memory: 8Mi }, limits: { memory: 32Mi } }
+          resources: { requests: { cpu: 5m, memory: 8Mi }, limits: { memory: 32Mi } }
           volumeMounts:
             - { name: config, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf }
             - { name: tmp, mountPath: /tmp }

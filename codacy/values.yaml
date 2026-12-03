@@ -306,6 +306,9 @@ fluentdoperator:
 #   kubectl -n <namespace> create job --from=cronjob/codacy-support-bundle bundle-1
 remote-provider-service:
   extraEnvFrom: [{ configMapRef: { name: codacy-remote-provider-service-settings } }, { secretRef: { name: codacy-remote-provider-service-settings } }]
+  # Requests only, as for crow
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
 
 codacy-tools:
   create: true
@@ -313,6 +316,9 @@ codacy-tools:
 
 codacy-spa:
   extraEnvFrom: [{ configMapRef: { name: codacy-spa-settings } }, { secretRef: { name: codacy-spa-settings } }]
+  # Requests only, as for crow
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
 
 # Settings the vNext services need on a self-hosted install, generated from the global values (providers, databases,
 # RabbitMQ, object storage, secrets) into a ConfigMap and a Secret per component, codacy-<component>-settings, which each
@@ -383,7 +389,7 @@ logging:
       tag: 4.0.3
       pullPolicy: IfNotPresent
     resources:
-      requests: { memory: 32Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { memory: 128Mi }
     tolerations: []
   supportBundles:
@@ -403,6 +409,10 @@ logging:
 
 crow:
   create: true
+  # Requests keep a workload out of BestEffort, the lowest CPU priority, which starves it on a busy node. No limits
+  # here: the JVM keeps sizing its heap as before (values-size-small.yaml sets limits for small installs)
+  resources:
+    requests: { cpu: 50m, memory: 384Mi }
 
 # Database migrations (Play evolutions) of the central databases. 17.x's enterprise.conf no longer exists: with it
 # ragnaros loads no configuration and applies nothing, so a fresh install would have no schema
@@ -410,6 +420,9 @@ ragnaros:
   config:
     play:
       configFile: production.conf
+  # Requests only, as for crow
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
 
 codacy-api:
   extraEnvFrom: [{ configMapRef: { name: codacy-website-settings } }, { secretRef: { name: codacy-website-settings } }]
@@ -433,6 +446,7 @@ listener-github:
   provider: gh
   fullnameOverride: codacy-listener-gh
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 listener-gitlab:
   extraEnvFrom: [{ configMapRef: { name: codacy-listener-settings } }, { secretRef: { name: codacy-listener-settings } }]
@@ -441,6 +455,7 @@ listener-gitlab:
   provider: gl
   fullnameOverride: codacy-listener-gl
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 listener-bitbucket:
   extraEnvFrom: [{ configMapRef: { name: codacy-listener-settings } }, { secretRef: { name: codacy-listener-settings } }]
@@ -449,6 +464,7 @@ listener-bitbucket:
   provider: bb
   fullnameOverride: codacy-listener-bb
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 listener-github-enterprise:
   extraEnvFrom: [{ configMapRef: { name: codacy-listener-settings } }, { secretRef: { name: codacy-listener-settings } }]
@@ -457,6 +473,7 @@ listener-github-enterprise:
   provider: ghe
   fullnameOverride: codacy-listener-ghe
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 listener-gitlab-enterprise:
   extraEnvFrom: [{ configMapRef: { name: codacy-listener-settings } }, { secretRef: { name: codacy-listener-settings } }]
@@ -465,6 +482,7 @@ listener-gitlab-enterprise:
   provider: gle
   fullnameOverride: codacy-listener-gle
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 listener-bitbucket-enterprise:
   extraEnvFrom: [{ configMapRef: { name: codacy-listener-settings } }, { secretRef: { name: codacy-listener-settings } }]
@@ -473,6 +491,7 @@ listener-bitbucket-enterprise:
   provider: bbe
   fullnameOverride: codacy-listener-bbe
   resources:
+    requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 512Mi }
 
 engine:
@@ -609,6 +628,7 @@ rustfs:
     dataStorageSize: 40Gi
   resources:
     requests:
+      cpu: 100m
       memory: 1.5Gi
   config:
     rustfs:
@@ -682,6 +702,9 @@ worker-manager:
     play:
       logFile: logback.xml
     cloudAmqp: {} # This should be configured through global.rabbitmq.rabbitUsername and global.rabbitmq.rabbitPassword respectively
+  # Requests only, as for crow
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
 
 # Object store buckets the services use and don't create themselves: created before an upgrade and after a fresh
 # install (an existing one is left alone), and passed to every service that reads or writes them
@@ -714,7 +737,7 @@ valkey:
   image: valkey/valkey:9.1.3-alpine
   maxMemory: 256mb
   resources:
-    requests: { memory: 32Mi }
+    requests: { cpu: 20m, memory: 32Mi }
     limits: { memory: 384Mi }
 
 # The critical-service PriorityClass worker-manager's pod asks for (cluster-wide). false if your cluster already has it
