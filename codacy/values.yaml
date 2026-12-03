@@ -313,6 +313,10 @@ remote-provider-service:
 codacy-tools:
   create: true
   extraEnvFrom: [{ configMapRef: { name: codacy-tools-settings } }, { secretRef: { name: codacy-tools-settings } }]
+  # Its liveness probe otherwise checks from the first second and restarts it after ~30 s, before a JVM on a busy node
+  # has started (and the post-upgrade codacy-tools-updater hook then fails with it)
+  livenessProbe:
+    initialDelaySeconds: 60
 
 codacy-spa:
   extraEnvFrom: [{ configMapRef: { name: codacy-spa-settings } }, { secretRef: { name: codacy-spa-settings } }]

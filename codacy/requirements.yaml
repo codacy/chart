@@ -104,7 +104,7 @@ dependencies:
 
 - name: codacy-tools-sh
   alias: codacy-tools
-  version: "2.0.1"
+  version: "2.0.2"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-tools-sh.git
   condition: codacy-tools.create
