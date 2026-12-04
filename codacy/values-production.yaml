@@ -37,10 +37,10 @@ global:
         pluginResources:
           limits:
             cpu: 1
-            memory: 2000000000 # 2000Mb
+            memory: "2000000000" # 2000 MB, as a string: Helm renders large numbers as floats (2e+09), which worker-manager can't read
           requests:
             cpu: 1
-            memory: 2000000000 # 2000Mb
+            memory: "2000000000" # 2000 MB, as a string: Helm renders large numbers as floats (2e+09), which worker-manager can't read
 
 
   defaultdb:

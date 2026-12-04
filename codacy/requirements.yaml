@@ -153,17 +153,17 @@ dependencies:
   git: git@github.com:codacy-sh/analysis-scheduler-sh.git
   condition: analysis-scheduler.create
 
-- name: coverage-service-sh
-  alias: coverage-service
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
-  git: git@github.com:codacy-sh/coverage-service-sh.git
-  condition: coverage-service.create
+# coverage-service-sh: not published yet (codacy-sh/coverage-service-sh). Put it back with its version once it is
+# - name: coverage-service-sh
+#   alias: coverage-service
+#   repository: https://charts.codacy.com/incubator
+#   git: git@github.com:codacy-sh/coverage-service-sh.git
+#   condition: coverage-service.create
 
 - name: metrics-aggregation-service-sh
   alias: metrics-aggregation-service
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
+  version: "0.1.0"
+  repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/metrics-aggregation-service-sh.git
   condition: metrics-aggregation-service.create
 

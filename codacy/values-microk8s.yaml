@@ -7,6 +7,9 @@ portal:
 remote-provider-service:
   replicaCount: 1
   resources:
+    # Requests below the limits: values-production.yaml's requests are larger than these limits
+    requests:
+      memory: 300Mi
     limits:
       memory: 500Mi
 
@@ -14,6 +17,8 @@ remote-provider-service:
 
 engine:
   resources:
+    requests:
+      memory: 1Gi
     limits:
       cpu: 1
       memory: 2Gi
@@ -30,8 +35,11 @@ codacy-tools:
 worker-manager:
   replicaCount: 1
   resources:
+    # 500Mi was below what an idle worker-manager uses (509Mi measured, Dec 2026)
+    requests:
+      memory: 512Mi
     limits:
-      memory: 500Mi
+      memory: 768Mi
   config:
     workerResources:
       limits:
@@ -45,9 +53,6 @@ crow:
 
 rabbitmq-ha:
   replicaCount: 1
-  image:
-    repository: bitnamilegacy/rabbitmq
-    tag: "3.8.35-debian-11-r5"
   resources:
     limits:
       cpu: 0.5
