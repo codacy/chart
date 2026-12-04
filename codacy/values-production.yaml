@@ -19,6 +19,8 @@ global:
   workerManager:
     workers:
       config:
+        # Analyses at once. One organization uses at most a third of them (at least one) in each pool, generic and
+        # dedicated; each analysis reserves about 5 vCPUs and 13 GiB (a worker and up to 4 tools)
         dedicatedMax: 2
         inactivityTimeout: 20
         analysis:
@@ -34,6 +36,8 @@ global:
           requests:
             cpu: 0.5
             memory: "1Gi"
+        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), 1 vCPU and 3 GiB for most
+        # tools and up to 6 GiB for the largest (measured on dev, Dec 2026)
         pluginResources:
           limits:
             cpu: 1
@@ -192,13 +196,14 @@ codacy-ingress:
 
 codacy-api:
   replicaCount: 2
+  # vNext: requests follow measured use (idle, one replica each, Dec 2026) with headroom; limits unchanged, so JVM heaps stay as before
   resources:
     limits:
       cpu: 1000m
       memory: 2000Mi
     requests:
-      cpu: 500m
-      memory: 2000Mi
+      cpu: 250m
+      memory: 1Gi # measured 491Mi
 ## By default, Codacy includes a temporary license for a limited number of users.
 ## Uncomment these annotations to enter a production license provided by a Codacy representative.
 # config:
@@ -211,8 +216,8 @@ portal:
       cpu: 500m
       memory: 1Gi
     requests:
-      cpu: 200m
-      memory: 200Mi
+      cpu: 100m
+      memory: 384Mi # measured 246Mi
 
 remote-provider-service:
   replicaCount: 2
@@ -221,19 +226,12 @@ remote-provider-service:
       cpu: 500m
       memory: 3200Mi
     requests:
-      cpu: 300m
-      memory: 3000Mi
+      cpu: 100m
+      memory: 512Mi # measured 310Mi
 
+# vNext runs one listener per enabled Git provider (listener-<provider>), sized in the chart: of 17.x's listener
+# keys only listenerdb is still read, and its NFS server provisioner is gone (each analysis worker serves its own files)
 listener:
-  replicaCount: 2
-  resources:
-    limits:
-      cpu: 2
-      memory: 8Gi
-    requests:
-      cpu: 200m
-      memory: 1000Mi
-
   listenerdb:
     create: false
     postgresqlUsername: <--- codacy-db-username --->
@@ -242,21 +240,6 @@ listener:
     host: <--- codacy-db-host --->
     service:
       port: <--- codacy-db-port --->
-  persistence:
-    claim:
-      size: 140Gi
-  nfsserverprovisioner:
-    enabled: true
-    persistence:
-      enabled: true
-      size: 200Gi
-    resources:
-      limits:
-        cpu: 1
-        memory: 1Gi
-      requests:
-        cpu: 0.5
-        memory: 500Mi
 engine:
   replicaCount: 2
   resources:
@@ -265,7 +248,7 @@ engine:
       memory: 3000Mi
     requests:
       cpu: 200m
-      memory: 3000Mi
+      memory: 1Gi # measured 655Mi
 codacy-tools:
   replicaCount: 2
   resources:
@@ -273,8 +256,8 @@ codacy-tools:
       cpu: 1
       memory: 1Gi
     requests:
-      cpu: 0.5
-      memory: 500Mi
+      cpu: 100m
+      memory: 512Mi # measured 395Mi
 
 worker-manager:
   replicaCount: 2
@@ -283,8 +266,8 @@ worker-manager:
       cpu: 500m
       memory: 1000Mi
     requests:
-      cpu: 200m
-      memory: 1000Mi
+      cpu: 100m
+      memory: 768Mi # measured 509Mi
 
 crow:
   replicaCount: 1
@@ -293,8 +276,8 @@ crow:
       cpu: 1
       memory: 2Gi
     requests:
-      cpu: 0.1
-      memory: 100Mi
+      cpu: 50m
+      memory: 384Mi # measured 375Mi
   fullnameOverride: codacy-crow
   config:
     play:
@@ -308,8 +291,8 @@ codacy-spa:
       cpu: 500m
       memory: 1000Mi
     requests:
-      cpu: 250m
-      memory: 128Mi
+      cpu: 10m
+      memory: 64Mi # measured 35Mi
 
 rabbitmq-ha:
   replicaCount: 1
@@ -317,13 +300,13 @@ rabbitmq-ha:
   persistentVolume:
     enabled: true
     size: 8Gi
+  # No CPU limit: a throttled broker fails its own liveness check (seen on dev, Dec 2026)
   resources:
     limits:
-      cpu: 500m
       memory: 1200Mi
     requests:
-      cpu: 0.2
-      memory: 200Mi
+      cpu: 200m
+      memory: 256Mi # measured 148Mi
 
 rustfs:
   storageclass:

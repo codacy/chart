@@ -109,7 +109,9 @@ global:
         javaOpts: '-XX:MinRAMPercentage=50.0 -XX:MaxRAMPercentage=90.0'
         inactivityTimeout: 30
         # Each analysis tool's container. Byte counts are strings: Helm renders large YAML numbers as floats (1e+09),
-        # which worker-manager can't read
+        # which worker-manager can't read.
+        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), 1 vCPU and 3 GiB for most
+        # tools and up to 6 GiB for the largest (measured on dev, Dec 2026)
         pluginResources:
           requests: { cpu: 0.5, memory: "1000000000" }
           limits: { cpu: 1, memory: "3000000000" }

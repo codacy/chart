@@ -23,6 +23,8 @@ global:
           commit: { requests: { memory: 256Mi }, limits: { memory: 768Mi } }
           pr: { requests: { memory: 256Mi }, limits: { memory: 768Mi } }
         # Each analysis tool's container, in bytes
+        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), 1 vCPU and 3 GiB for most
+        # tools and up to 6 GiB for the largest (measured on dev, Dec 2026)
         pluginResources:
           requests: { cpu: 0.1, memory: "134217728" }
           limits: { cpu: 1, memory: "1073741824" }
