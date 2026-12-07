@@ -1,0 +1,173 @@
+{{- /* The bundled PostgreSQL (codacy/postgres-sh: PostgreSQL 17 with pg_partman and pg_cron), run when
+       global.defaultdb.create is true. For evaluation and test environments only, never production.
+
+       - codacy-postgres: one server for every database whose host is codacy-postgres. They are created at its first
+         start, owned by global.defaultdb's user, which is the server's superuser; pg_cron is bound to metricsaggregation.
+       - codacy-postgres-coverage: a second server for coverage-service when it's on and coveragedb.host is left at that
+         default, because coverage's migrations also create pg_cron, which a server allows in one database only.
+
+       It replaces 17.x's bundled PostgreSQL 11 (the bitnami chart under the postgres: key), whose data doesn't carry
+       over. The StatefulSets are named codacy-postgresql* rather than 17.x's codacy-postgres, whose selector can't be
+       changed in place: Helm removes the old one and creates these. */ -}}
+{{- if .Values.global.defaultdb.create }}
+{{- if ((.Values.postgres).persistence).enabled }}
+{{- fail "postgres.persistence.enabled is set: 17.x's bundled PostgreSQL 11 kept its data on a volume, and this chart's bundled PostgreSQL 17 starts empty. Dump the old databases first and restore them after the upgrade (see the upgrade guide), then remove the postgres key from your values" }}
+{{- end }}
+
+{{- $owner := .Values.global.defaultdb }}
+{{- $dbs := list }}
+{{- range $key := list "defaultdb" "analysisdb" "resultsdb" "metricsdb" "filestoredb" "jobsdb" "crowdb" }}
+{{- $db := index $.Values.global $key | default dict }}
+{{- if eq ($db.host | default "") "codacy-postgres" }}{{ $dbs = append $dbs $db.postgresqlDatabase }}{{ end }}
+{{- end }}
+{{- $listener := include "codacy.listenerDb" . | fromYaml }}
+{{- if eq ($listener.host | default "") "codacy-postgres" }}{{ $dbs = append $dbs $listener.postgresqlDatabase }}{{ end }}
+{{- range $spec := list (list "seat-service" "seatdb" "seat") (list "metrics-aggregation-service" "metricsaggregationdb" "metricsaggregation")
+      (list "srm-service" "itemsdb" "itemsdb") (list "srm-service" "dependenciesdb" "dependenciesdb")
+      (list "srm-service" "activeanalysisconfigdb" "activeanalysisconfigdb") (list "ai-inventory-service" "aiinventorydb" "aiinventory")
+      (list "codacy-tools" "codacytoolsdb" "codacytoolsdb") }}
+{{- if include "codacy.service.on" (dict "root" $ "name" (index $spec 0)) }}
+{{- $db := include "codacy.db" (dict "root" $ "key" (index $spec 1) "database" (index $spec 2)) | fromYaml }}
+{{- if eq $db.host "codacy-postgres" }}{{ $dbs = append $dbs $db.postgresqlDatabase }}{{ end }}
+{{- end }}
+{{- end }}
+{{ include "codacy.bundledPostgres" (dict "root" . "service" "codacy-postgres" "name" "codacy-postgresql"
+     "user" $owner.postgresqlUsername "password" $owner.postgresqlPassword "database" $owner.postgresqlDatabase
+     "cronDatabase" "metricsaggregation" "databases" (uniq $dbs)) }}
+
+{{- if include "codacy.service.on" (dict "root" . "name" "coverage-service") }}
+{{- $cov := include "codacy.db" (dict "root" . "key" "coveragedb" "database" "coveragedb") | fromYaml }}
+{{- if eq $cov.host "codacy-postgres-coverage" }}
+{{ include "codacy.bundledPostgres" (dict "root" . "service" "codacy-postgres-coverage" "name" "codacy-postgresql-coverage"
+     "user" $cov.postgresqlUsername "password" $cov.postgresqlPassword "database" $cov.postgresqlDatabase
+     "cronDatabase" $cov.postgresqlDatabase "databases" (list $cov.postgresqlDatabase)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "codacy.bundledPostgres" -}}
+{{- $root := .root }}
+{{- $cfg := $root.Values.bundledPostgres }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "codacy.labels" $root | indent 4 }}
+type: Opaque
+stringData:
+  password: {{ .password | quote }}
+---
+# Runs once, at the server's first start (an empty volume): the databases that point at it. Later upgrades create new
+# ones with the codacy-databases job
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .name }}-init
+  labels:
+    {{- include "codacy.labels" $root | indent 4 }}
+data:
+  databases.sql: |
+    {{- range .databases }}
+    SELECT 'CREATE DATABASE "{{ . }}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '{{ . }}')\gexec
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .service }}
+  labels:
+    {{- include "codacy.labels" $root | indent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - { name: postgresql, port: 5432, targetPort: postgresql }
+  selector: { app: {{ .name }}, app.kubernetes.io/instance: {{ $root.Release.Name }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}-headless
+  labels:
+    {{- include "codacy.labels" $root | indent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - { name: postgresql, port: 5432, targetPort: postgresql }
+  selector: { app: {{ .name }}, app.kubernetes.io/instance: {{ $root.Release.Name }} }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "codacy.labels" $root | indent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ .name }}-headless
+  selector:
+    matchLabels: { app: {{ .name }}, app.kubernetes.io/instance: {{ $root.Release.Name }} }
+  template:
+    metadata:
+      labels: { app: {{ .name }}, app.kubernetes.io/instance: {{ $root.Release.Name }}, codacy.com/log-category: infrastructure }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      {{- include "codacy.logs.imagePullSecrets" $root | indent 6 }}
+      containers:
+        - name: postgresql
+          image: "{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          args:
+            - postgres
+            - -c
+            - shared_preload_libraries=pg_cron
+            - -c
+            - cron.database_name={{ .cronDatabase }}
+            {{- range $k, $v := $cfg.settings }}
+            - -c
+            - {{ printf "%s=%v" $k $v | quote }}
+            {{- end }}
+          env:
+            - { name: POSTGRES_USER, value: {{ .user | quote }} }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .name }}, key: password } }
+            - { name: POSTGRES_DB, value: {{ .database | quote }} }
+            # A subdirectory: a new volume's root isn't empty on every storage class (lost+found)
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - { name: postgresql, containerPort: 5432 }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            # Kubernetes' default /dev/shm is 64 MiB, too small for parallel queries
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        - name: init
+          configMap: { name: {{ .name }}-init }
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: {{ $cfg.sharedMemory | default "256Mi" }} }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $cfg.storage.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $cfg.storage.size }}
+{{- end -}}

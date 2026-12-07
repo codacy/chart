@@ -11,15 +11,6 @@ dependencies:
   condition: global.rabbitmq.create
   alias: rabbitmq-ha
 
-  # Github tag before bitnami truncated the index. Old link didn't work anymore
-- name: postgresql
-  version: 8.6.4
-  repository: https://raw.githubusercontent.com/bitnami/charts/defb094c658024e4aa8245622dab202874880cbc/bitnami
-  alias: postgres
-  condition: global.defaultdb.create, global.analysisdb.create, global.resultsdb.create,
-    global.metricsdb.create, global.filestoredb.create, global.jobsdb.create
-
-
 # vNext: the -sh components merged on 2026-11-28 are pinned to their exact incubator versions, so this branch
 # installs what the forks' master pipelines published. The release promotes these versions to stable (never earlier:
 # 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. crow-sh and the other new

@@ -165,6 +165,8 @@ global:
     ssl: "false"
     timeout: 15s
 
+  # create: true runs the bundled PostgreSQL (bundledPostgres below) for evaluation and test environments, never
+  # production. The other databases' create keys aren't read
   defaultdb:
     create: false
     imageTag: "9.6.2"
@@ -240,7 +242,7 @@ global:
   # seatdb: { host: my-postgres.example.com }
   # metricsaggregationdb needs the pg_partman and pg_cron extensions on its server (pg_cron bound to that database).
   # coverage-service needs a Postgres instance of its own: its migrations create pg_cron, which an instance allows in
-  # one database only. The bundled one, or set this to yours:
+  # one database only. With defaultdb.create, the bundled codacy-postgres-coverage; otherwise set this to yours:
   coveragedb:
     host: codacy-postgres-coverage
 
@@ -579,39 +581,28 @@ rabbitmq-ha:
   podAnnotations:
     codacy.com/load-definition: "with-user"
 
-postgres:
-  fullnameOverride: codacy-postgres
+# The bundled PostgreSQL, run when global.defaultdb.create is true (templates/postgres/bundled.yaml): codacy/postgres-sh,
+# PostgreSQL 17 with pg_partman 5.2.4 and pg_cron. For evaluation and test environments only, never production. One
+# server, codacy-postgres, for every database whose host is codacy-postgres: they're created at its first start, owned by
+# global.defaultdb's user (its superuser), and pg_cron is bound to metricsaggregation. coverage-service gets a second one,
+# codacy-postgres-coverage. 17.x's bundled PostgreSQL 11 (the bitnami chart under postgres:) is gone, and its data doesn't
+# carry over: the chart stops if postgres.persistence.enabled is still set
+bundledPostgres:
   image:
-    repository: bitnamilegacy/postgresql
-    tag: "11.7.0"
-  persistence:
-    enabled: false
-    # storageClass:
-    # size: 20Gi
-  #resources:
-  #  requests:
-  #    memory: 1024Mi
-  #    cpu: 1000m
-  postgresqlExtendedConf: {"sharedBuffers": "256MB", "maxConnections": "300"}
-  initdbScripts:
-    initdb.sql: |
-      CREATE USER codacy WITH PASSWORD 'codacy';
-      ALTER ROLE codacy WITH CREATEDB;
-      CREATE DATABASE accounts WITH OWNER=codacy;
-      CREATE DATABASE analysis WITH OWNER=codacy;
-      CREATE DATABASE results WITH OWNER=codacy;
-      CREATE DATABASE metrics WITH OWNER=codacy;
-      CREATE DATABASE filestore WITH OWNER=codacy;
-      CREATE DATABASE jobs WITH OWNER=codacy;
-      CREATE DATABASE listener WITH OWNER=codacy;
-      CREATE DATABASE crow WITH OWNER=codacy;
-      CREATE DATABASE seat WITH OWNER=codacy;
-      CREATE DATABASE metricsaggregation WITH OWNER=codacy;
-      CREATE DATABASE itemsdb WITH OWNER=codacy;
-      CREATE DATABASE dependenciesdb WITH OWNER=codacy;
-      CREATE DATABASE activeanalysisconfigdb WITH OWNER=codacy;
-      CREATE DATABASE aiinventory WITH OWNER=codacy;
-      CREATE DATABASE codacytoolsdb WITH OWNER=codacy;
+    repository: codacy/postgres-sh
+    tag: sh-0.0.1
+  storage:
+    size: 20Gi
+    # storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  # /dev/shm for parallel queries (Kubernetes' default is 64 MiB)
+  sharedMemory: 256Mi
+  # PostgreSQL settings, each passed as -c <name>=<value>
+  settings:
+    max_connections: "300"
+    shared_buffers: 256MB
 
 # Bundled RustFS object store, replacing MinIO (its upstream images are no
 # longer published on Docker Hub/Quay). Joins the `codacy-rustfs-svc` Service

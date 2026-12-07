@@ -1,6 +1,6 @@
 {{- if .Values.upgrade.createDatabases }}
 {{- /* The vNext services' databases, on whatever server each is configured on (see "codacy.db"). A fresh install with the
-       bundled Postgres creates them from postgres.initdbScripts; on an upgrade, or with external databases, this job
+       bundled Postgres creates them at its first start (templates/postgres/bundled.yaml); on an upgrade, or with external databases, this job
        creates the missing ones before the services start. The bundled coverage instance creates its own. */ -}}
 {{- $dbs := list }}
 {{- range $spec := list (list "seat-service" "seatdb" "seat") (list "metrics-aggregation-service" "metricsaggregationdb" "metricsaggregation")
