@@ -722,7 +722,6 @@ storage:
     aiInventorySnapshot: ai-inventory-snapshot-bucket
     analysisFileIssuesSummary: analysis-file-issues-summary-bucket
     relatedCodeGraph: related-code-graph-bucket
-    organizationMetrics: organization-metrics-bucket
     repositorySetup: repository-setup-bucket
     fileContent: file-content-bucket
 

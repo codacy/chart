@@ -141,7 +141,11 @@ CONFIG_FORCE_codacy_services_seatService_port: "80"
 {{- define "codacy.settings.engineServices.config" -}}
 CONFIG_FORCE_aws_s3_coverageResults_bucketName: {{ .Values.storage.buckets.coverageAnalysis | quote }}
 CONFIG_FORCE_aws_s3_repositoryIssuesSnapshot_bucketName: {{ .Values.storage.buckets.repositoryIssuesSnapshot | quote }}
-CONFIG_FORCE_aws_s3_organizationMetrics_bucketName: {{ .Values.storage.buckets.organizationMetrics | quote }}
+# Engine's day-zero results for metrics-aggregation (organization dashboard): where metrics-aggregation reads them, as
+# srm writes them. Engine names its markers <prefix>_<org>_<metric>.marker; metrics-aggregation only reads
+# readyToBeProcessed_<org>_<metric>.marker in its day-zero bucket (Cloud wires engine to that bucket too)
+CONFIG_FORCE_aws_s3_organizationMetrics_bucketName: {{ .Values.storage.buckets.metricsAggregationDayZero | quote }}
+CONFIG_FORCE_aws_s3_organizationMetrics_prefix: "readyToBeProcessed"
 AWS_S3_REPOSITORY_SETUP_BUCKET_NAME: {{ .Values.storage.buckets.repositorySetup | quote }}
 {{- end -}}
 {{- define "codacy.settings.workerManagerServices.config" -}}
