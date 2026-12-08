@@ -203,7 +203,7 @@
     {
       "type": "stat",
       "title": "Analyses running",
-      "description": "Analysis workers running now: one per commit or pull request being analysed. It can't exceed worker-manager's maximum (workerManager.workers.maxPods).",
+      "description": "Analysis workers running now: one per commit or pull request being analyzed. It can't exceed worker-manager's limits in global.workerManager.workers.config, such as dedicatedMax.",
       "targets": [
         {
           "datasource": {
@@ -380,7 +380,7 @@
     {
       "type": "timeseries",
       "title": "Analyses and tool pods running",
-      "description": "Analyses running and their tool pods over time. Analyses flat at their maximum while repositories keep waiting means analysis capacity is the limit: raise workerManager.workers.maxPods, or add nodes.",
+      "description": "Analyses running and their tool pods over time. Analyses flat at their maximum while repositories keep waiting means analysis capacity is the limit: raise worker-manager's limits in global.workerManager.workers.config, such as dedicatedMax, and add nodes if the cluster has no room for more.",
       "targets": [
         {
           "datasource": {
@@ -698,7 +698,7 @@
     {
       "type": "timeseries",
       "title": "Nodes: CPU and memory used",
-      "description": "CPU and memory used across all the cluster's nodes. Sustained use above about 85% slows analyses down.",
+      "description": "CPU and memory used across all the cluster's nodes. When either stays close to the nodes' capacity, analyses slow down.",
       "targets": [
         {
           "datasource": {
