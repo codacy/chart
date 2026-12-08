@@ -95,6 +95,16 @@ global:
     host: <--- codacy-db-host --->
     service:
       port: <--- codacy-db-port --->
+  # coverage-service's database, on a PostgreSQL server of its own: its migrations install pg_cron, which a server allows
+  # in a single database (on the server above, that's metricsaggregation). That server needs the pg_partman and pg_cron
+  # extensions, with cron.database_name set to coveragedb. See the PostgreSQL requirements in the Codacy Self-hosted docs
+  coveragedb:
+    host: <--- coverage-db-host --->
+    postgresqlUsername: <--- coverage-db-username --->
+    postgresqlDatabase: coveragedb # You need to create the DB manually
+    postgresqlPassword: <--- coverage-db-password --->
+    service:
+      port: <--- coverage-db-port --->
   crowdb:
     create: false
     host: <--- codacy-db-host --->

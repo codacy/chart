@@ -45,6 +45,15 @@
      "cronDatabase" $cov.postgresqlDatabase "databases" (list $cov.postgresqlDatabase)) }}
 {{- end }}
 {{- end }}
+{{- else }}
+{{- /* External databases: coverage-service's must be on a server of its own (pg_cron allows one database per server),
+       and nothing here runs the bundled one. Stop with the reason, instead of a coverage-service that can't connect. */ -}}
+{{- if include "codacy.service.on" (dict "root" . "name" "coverage-service") }}
+{{- $cov := include "codacy.db" (dict "root" . "key" "coveragedb" "database" "coveragedb") | fromYaml }}
+{{- if eq $cov.host "codacy-postgres-coverage" }}
+{{- fail "coverage-service needs a PostgreSQL server of its own, and your databases are external (global.defaultdb.create is false). Set global.coveragedb (host, service.port, postgresqlUsername, postgresqlPassword) to that server, as in values-production.yaml: coverage's migrations install pg_cron, which a server allows in one database only. See the PostgreSQL requirements in the Codacy Self-hosted docs. Setting coverage-service.create to false skips it, but then Codacy can't receive coverage reports" }}
+{{- end }}
+{{- end }}
 {{- end }}
 
 {{- define "codacy.bundledPostgres" -}}
