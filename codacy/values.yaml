@@ -803,6 +803,20 @@ coverage-service:
   livenessProbe:
     initialDelaySeconds: 180
 
+
+# Event webhooks (organization Integrations > Webhooks): POSTs to the customer's receivers when an analysis finishes.
+# Its database is outboundhooks on global.defaultdb's server (global.outboundhooksdb to place it elsewhere). The key that
+# encrypts the receivers' signing secrets is derived from global.play.cryptoSecret
+outbound-hooks-service:
+  create: true
+  fullnameOverride: codacy-outbound-hooks-service
+  extraEnvFrom: [{ configMapRef: { name: codacy-outbound-hooks-service-settings } }, { secretRef: { name: codacy-outbound-hooks-service-settings } }]
+  network:
+    # Receivers on private networks (10/8, 172.16/12, 192.168/16, fc00::/7), where self-hosted receivers usually are.
+    # Loopback and link-local addresses stay refused
+    allowPrivateNetworks: true
+    # http:// receivers, besides https://
+    allowHttp: false
 # The organization overview's quality metrics
 metrics-aggregation-service:
   create: true

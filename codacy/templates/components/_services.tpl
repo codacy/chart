@@ -124,9 +124,27 @@ CONFIG_FORCE_aiinventory_db_password: {{ (include "codacy.db" (dict "root" . "ke
 CONFIG_FORCE_aiinventory_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
 {{- end -}}
 
+{{/* ---- outbound-hooks-service (event webhooks) ---- */}}
+{{- define "codacy.settings.outboundHooks.config" -}}
+{{- $network := (index .Values "outbound-hooks-service").network | default dict }}
+{{ include "codacy.settings.dbConfig" (dict "db" (include "codacy.db" (dict "root" . "key" "outboundhooksdb" "database" "outboundhooks") | fromYaml) "prefix" "CONFIG_FORCE_outboundhooks_db" "nameKey" "db__name" "userKey" "username") }}
+CONFIG_FORCE_outboundhooks_rabbitmq_username: {{ .Values.global.rabbitmq.rabbitmqUsername | quote }}
+CONFIG_FORCE_outboundhooks_rabbitmq_virtual__host: {{ .Values.global.rabbitmq.rabbitmqvHost | quote }}
+CONFIG_FORCE_outboundhooks_self__hosted_allow__private__networks: {{ ne (toString $network.allowPrivateNetworks) "false" | toString | quote }}
+CONFIG_FORCE_outboundhooks_self__hosted_allow__http: {{ eq (toString $network.allowHttp) "true" | toString | quote }}
+{{- end -}}
+{{- define "codacy.settings.outboundHooks.secrets" -}}
+CONFIG_FORCE_outboundhooks_db_password: {{ (include "codacy.db" (dict "root" . "key" "outboundhooksdb" "database" "outboundhooks") | fromYaml).postgresqlPassword | quote }}
+CONFIG_FORCE_outboundhooks_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+{{- /* Encrypts the receivers' signing secrets: an AES key (base64 of 32 bytes) derived from global.play.cryptoSecret,
+       which installs already set and must keep across upgrades, like the provider tokens it encrypts. Changing it
+       makes the stored signing secrets unreadable, so the receivers' endpoints must then be created again */}}
+CONFIG_FORCE_outboundhooks_secret__encryption__key: {{ .Values.global.play.cryptoSecret | sha256sum | trunc 32 | b64enc | quote }}
+{{- end -}}
+
 {{/* ---- how the existing services reach the new ones, and the buckets they share ---- */}}
 {{- define "codacy.settings.websiteServices.config" -}}
-{{- range $name, $key := dict "seat-service" "seat" "coverage-service" "coverage" "metrics-aggregation-service" "metrics_aggregation" "srm-service" "srm" "ai-inventory-service" "aiinventory" }}
+{{- range $name, $key := dict "seat-service" "seat" "coverage-service" "coverage" "metrics-aggregation-service" "metrics_aggregation" "srm-service" "srm" "ai-inventory-service" "aiinventory" "outbound-hooks-service" "outbound_hooks" }}
 CONFIG_FORCE_{{ $key }}_service_url: {{ include "codacy.service.host" (dict "root" $ "name" $name) | quote }}
 CONFIG_FORCE_{{ $key }}_service_port: "80"
 {{- end }}
