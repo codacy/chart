@@ -274,6 +274,8 @@ CODACY_SELF_HOSTED: "true"
 {{- /* Webhooks become available when their service runs, so 17.x values files that list them keep working */ -}}
 {{- if include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") }}{{ $unavailable = without $unavailable "webhooks" }}{{ end }}
 CODACY_UNAVAILABLE_FEATURES: {{ join "," $unavailable | quote }}
+{{- /* The Add endpoint dialog accepts http:// URLs only when the webhooks service does */}}
+CODACY_WEBHOOKS_ALLOW_HTTP: {{ eq (toString ((index .Values "outbound-hooks-service").network | default dict).allowHttp) "true" | toString | quote }}
 {{- end -}}
 {{/* The listener database: 17.x's listener.listenerdb wins over global.listenerdb, as in the 17.x listener chart */}}
 {{- define "codacy.listenerDb" -}}
