@@ -6,7 +6,7 @@ global:
     url: <--- http://codacy.example.com ---> # This value is important for VCS configuration and badges to work
     backendUrl: <--- http://codacy.example.com ---> # This value is important for VCS configuration and badges to work
     crow:
-      url: <--- http://codacy.example.com/monitoring ---> # This value is important for the loopback links between the Analysis System and Crow
+      url: <--- http://codacy.example.com/monitoring ---> # Only used with crow.create: true. Crow is off by default (see crow in values.yaml)
   play:
     cryptoSecret: <--- generated-secret ---> # Generate one with `openssl rand -base64 128 | tr -dc 'a-zA-Z0-9'`
   akka:
@@ -99,7 +99,7 @@ global:
     create: false
     host: <--- codacy-db-host --->
     postgresqlUsername: <--- codacy-db-username --->
-    postgresqlDatabase: crow # You need to create the DB manually
+    postgresqlDatabase: crow # Only with crow.create: true, which is off by default. Then you need to create the DB manually
     postgresqlPassword: <--- codacy-db-password --->
     service:
       port: <--- codacy-db-port --->
@@ -269,6 +269,7 @@ worker-manager:
       cpu: 100m
       memory: 768Mi # measured 509Mi
 
+# Crow is off by default (see crow in values.yaml): these settings apply only with crow.create: true
 crow:
   replicaCount: 1
   resources:

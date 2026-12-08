@@ -16,7 +16,9 @@
 
 {{- $owner := .Values.global.defaultdb }}
 {{- $dbs := list }}
-{{- range $key := list "defaultdb" "analysisdb" "resultsdb" "metricsdb" "filestoredb" "jobsdb" "crowdb" }}
+{{- $keys := list "defaultdb" "analysisdb" "resultsdb" "metricsdb" "filestoredb" "jobsdb" }}
+{{- if .Values.crow.create }}{{ $keys = append $keys "crowdb" }}{{ end }}
+{{- range $key := $keys }}
 {{- $db := index $.Values.global $key | default dict }}
 {{- if eq ($db.host | default "") "codacy-postgres" }}{{ $dbs = append $dbs $db.postgresqlDatabase }}{{ end }}
 {{- end }}

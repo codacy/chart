@@ -314,14 +314,7 @@ codacy-ingress:
         repositoryApiTokens: { enabled: "true", path: "/(gh|ghe|bb|bbe|gl|gle|ghs_codacy|ghs_autodesk)/[^/]+/[^/]+/settings/api-tokens/?$" }
         aiRisk: { enabled: "true", path: "/ai-risk" }
         settingsPeople: { enabled: "true", path: "/settings/people" }
-    extraPaths:
-    - backend:
-        service:
-          name: codacy-crow
-          port:
-            name: http
-      path: /monitoring
-      pathType: ImplementationSpecific
+    # No /monitoring route: crow is off by default (see crow below for the route that brings it back)
 
 ## If you set this to be enabled: true, you must clean up the fluentd job yourself
 # 17.x log collection keys, kept so existing values files keep working: they now drive the Fluent Bit capture below
@@ -442,8 +435,18 @@ logging:
     # How long a bundle job's pod waits for kubectl cp
     keepSeconds: 900
 
+# Crow, the earlier built-in monitoring page at /monitoring, is off: the Codacy / Analysis Grafana dashboard replaces it
+# (see the monitoring page of the Self-hosted docs). When it's off, templates/upgrade/crow-queue.yaml deletes crow's
+# RabbitMQ queue, which otherwise keeps every analysis event once crow is gone. To keep crow for now, set create: true,
+# create its database (global.crowdb), and route /monitoring to it:
+#   codacy-ingress:
+#     ingress:
+#       extraPaths:
+#         - path: /monitoring
+#           pathType: ImplementationSpecific
+#           backend: { service: { name: codacy-crow, port: { name: http } } }
 crow:
-  create: true
+  create: false
   # Requests keep a workload out of BestEffort, the lowest CPU priority, which starves it on a busy node. No limits
   # here: the JVM keeps sizing its heap as before (values-size-small.yaml sets limits for small installs)
   resources:

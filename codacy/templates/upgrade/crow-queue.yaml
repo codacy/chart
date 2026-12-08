@@ -1,0 +1,69 @@
+{{- if and (not .Values.crow.create) .Values.global.rabbitmq.create }}
+{{- /* Crow is off (crow.create). Crow bound its durable RabbitMQ queue, `crow`, to every analysis event (jobs started and
+       ended, workers launched and killed, listener updates), and the queue and its bindings outlive crow: with no reader
+       it would grow with every analysis until RabbitMQ's disk alarm blocks all publishing. This job deletes the queue
+       after each install or upgrade; once it's gone, the call finds nothing. It never fails the release: when the broker
+       can't be reached it says so in its log, and the queue shows on the Codacy / Analysis dashboard's "Messages in queues
+       nobody reads" panel. */ -}}
+{{- $rabbitmq := index .Values "rabbitmq-ha" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-crow-queue
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+type: Opaque
+stringData:
+  username: {{ .Values.global.rabbitmq.rabbitmqUsername | quote }}
+  password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: codacy-crow-queue
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app: codacy-crow-queue, codacy.com/log-category: infrastructure }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 1001, seccompProfile: { type: RuntimeDefault } }
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      containers:
+        - name: delete-queue
+          # The broker's own image, which has curl
+          image: "{{ $rabbitmq.image.registry | default "docker.io" }}/{{ $rabbitmq.image.repository }}:{{ $rabbitmq.image.tag }}"
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              url="http://{{ $rabbitmq.fullnameOverride | default "codacy-rabbitmq-ha" }}:15672/api/queues/%2F/crow"
+              for attempt in $(seq 1 12); do
+                code=$(curl -s -o /dev/null -w '%{http_code}' -u "$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD" -X DELETE "$url")
+                case "$code" in
+                  204) echo "Deleted crow's RabbitMQ queue"; exit 0 ;;
+                  404) echo "crow's RabbitMQ queue doesn't exist"; exit 0 ;;
+                esac
+                echo "RabbitMQ answered ${code}; trying again in 10 seconds"
+                sleep 10
+              done
+              echo "Couldn't delete crow's RabbitMQ queue. Delete the queue crow in RabbitMQ's management UI, or upgrade again."
+          env:
+            - name: RABBITMQ_USERNAME
+              valueFrom: { secretKeyRef: { name: codacy-crow-queue, key: username } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: codacy-crow-queue, key: password } }
+          resources: { limits: { memory: 64Mi } }
+{{- end }}
