@@ -126,6 +126,8 @@ CONFIG_FORCE_codacy_selfHosted_enabled: "true"
 {{- with .Values.global.codacy.adminEmails }}
 CONFIG_FORCE_codacy_selfHosted_adminEmails: {{ join "," . | quote }}
 {{- end }}
+{{- /* Every organization gets webhooks while their service runs, instead of an admin enabling each one */}}
+CONFIG_FORCE_codacy_selfHosted_webhooksForEveryOrganization: {{ include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") | empty | not | toString | quote }}
 CONFIG_FORCE_codacy_license_enabled: "true"
 {{- with .Values.global.codacy.licensePublicKey }}
 CONFIG_FORCE_codacy_license_publicKey: {{ . | quote }}
