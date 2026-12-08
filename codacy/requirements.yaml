@@ -5,9 +5,11 @@ dependencies:
   condition: global.minio.create
   alias: rustfs
 
+# Bitnami's RabbitMQ 7.5.7 with its pull-secret helper fixed (see vendor/README.md): the upstream copy turned
+# global.imagePullSecrets entries like {name: docker-credentials} into "map[name:docker-credentials]"
 - name: rabbitmq
   version: 7.5.7
-  repository: https://raw.githubusercontent.com/bitnami/charts/archive-full-index/bitnami
+  repository: file://../vendor/rabbitmq
   condition: global.rabbitmq.create
   alias: rabbitmq-ha
 
