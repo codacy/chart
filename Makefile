@@ -18,10 +18,17 @@ create_version_file:
 	fi
 
 .PHONY: update_internals_versions
+# vNext: the analysis worker is an image only (codacy-worker-sh), not a chart, and no longer shares its version with
+# engine, so its tag stays pinned in values.yaml (global.workerManager.workers.config.imageVersion). This target used to
+# set it to "sh-<engine's version>", which in vNext names a worker image that doesn't exist. It now checks the pinned
+# tag; pass WORKER_VERSION=sh-x.y.z to change it.
 update_internals_versions:
-	$(eval ENGINE_VERSION=$(shell grep "engine" -A 2 codacy/requirements.lock | grep version | cut -d : -f 2 | tr -d '[:blank:]'))
-	@echo "Engine version: sh-${ENGINE_VERSION}"
-	ytool -f "./codacy/values.yaml" -s global.workerManager.workers.config.imageVersion "sh-${ENGINE_VERSION}" -e
+ifdef WORKER_VERSION
+	ytool -f "./codacy/values.yaml" -s global.workerManager.workers.config.imageVersion "${WORKER_VERSION}" -e
+endif
+	@tag=$$(grep -E '^[[:space:]]+imageVersion:' codacy/values.yaml | head -1 | awk '{print $$2}'); \
+	echo "Worker image tag: $$tag"; \
+	case "$$tag" in sh-[0-9]*) ;; *) echo "global.workerManager.workers.config.imageVersion must be a codacy-worker-sh tag (sh-x.y.z), not '$$tag'"; exit 1 ;; esac
 
 .PHONY: update_docs_versions
 update_docs_versions:

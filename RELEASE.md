@@ -2,6 +2,8 @@
 
 This documentation guides you on how to release a new version of the Codacy Chart.
 
+From Codacy Self-hosted vNext on, only this chart, the umbrella, is published to the stable channel. The charts of the components it installs stay in the incubator channel: `codacy/requirements.yaml` pins their exact versions, and the release pipeline packages copies of them inside the umbrella's archive, so customers never fetch them separately. The component pipelines publish to incubator only, and never promote to stable.
+
 The release process consists of the following stages:
 
 1.  **Deciding to release a new version**
@@ -58,9 +60,11 @@ The Release Manager must create a release candidate branch:
 
     -   [git](https://git-scm.com/)
     -   [ytool](https://github.com/codacy/ytool)
-    -   [helm >=3.x](https://helm.sh/docs/intro/install/)
+    -   [helm >=3.19](https://helm.sh/docs/intro/install/)
 
--   [ ] 2.  Clone this project on master branch
+-   [ ] 2.  Clone this project on its development branch: `sh-vnext` until vNext is merged into `master`, and `master` after that.
+
+    Use the commit that's deployed and tested on the dev environment. Its `codacy/requirements.yaml` lists the exact component versions that run together there, and those are the versions the release ships.
 
 -   [ ] 3.  Create a new branch with the pattern `release-x.x.x`, where `x.x.x` is the new version number
 
@@ -78,13 +82,14 @@ The Release Manager must create a release candidate branch:
     git tag 'x.x.x-RC-0'
     ```
 
-    This is a requirement so that we can fill in values for `engine` and `documentation` versions on the next step.
+    The next step reads this tag to set the installation version.
 
--   [ ] 5.  Update Dependencies
+-   [ ] 5.  Check the component versions and the worker image
 
-    Let's assume that `requirements.yaml` file should have the correct dynamic versions configured.
+    -   Every component in `codacy/requirements.yaml` must have an exact version, never a range such as `>=1.0.0`, from the incubator repository. A release must contain only what was tested.
+    -   `global.workerManager.workers.config.imageVersion` in `./codacy/values.yaml` is the tag of the analysis worker's image (codacy-worker-sh). The worker is an image, not a chart, so its tag is pinned there. Check that it's the tag running on the dev environment.
 
-    Run the following command:
+    Then run the following command:
 
     ```bash
     rm .version; make create_version_file update_dependencies
@@ -93,20 +98,21 @@ The Release Manager must create a release candidate branch:
     These Makefile targets:
 
     -   Create a `.version` file based on the most recent tag that you created on the previous step.
+    -   Download the pinned component charts into `codacy/charts`, which fails if a pinned version doesn't exist.
+    -   Check the worker image tag. To change it, add `WORKER_VERSION=sh-x.y.z` to the command.
+    -   Set `global.codacy.installation.version` to this version, and `global.codacy.documentation.version` to `latest`, in `./codacy/values.yaml`.
 
-    -   Update the `requirements.lock` with the latest versions and freeze the `global.workers.config.imageVersion` version on `./codacy/values.yaml`.
-
-        This will also update the `global.codacy.installation.version` and `global.codacy.documentation.version` version on `./codacy/values.yaml`.
-
--   [ ] 6.  Commit the updated `requirements.lock` and `./codacy/values.yaml` to the branch
+-   [ ] 6.  Commit the updated `./codacy/values.yaml` to the branch
 
     For example:
 
     ```bash
-    git commit -m 'release: prepare x.x.x'
+    git commit -m 'release: prepare x.x.x' codacy/values.yaml
     ```
 
--   [ ] 7.  Move the the tag to the latest commit you have just done
+    Don't commit `requirements.lock` or `codacy/charts`: the release pipeline downloads the pinned charts again when it packages the umbrella. Don't add `[skip ci]` to commits on the release branch, as commits on `sh-vnext` do: the release pipeline must run.
+
+-   [ ] 7.  Move the tag to the latest commit you have just done
 
     For example:
 
@@ -122,17 +128,13 @@ The Release Manager must create a release candidate branch:
     git push origin refs/tags/x.x.x-RC-0 && git push --set-upstream origin 'release-x.x.x'
     ```
 
-    This will automatically trigger a build which will be pushed to the [incubator](https://charts.codacy.com/incubator/api/charts) channel. Your chart will be deployed to [the release environment described in this table](README.md#development-installations).
+    This triggers the release pipeline. It packages the umbrella with copies of the pinned component charts inside and pushes it to the [incubator](https://charts.codacy.com/incubator/api/charts) channel. It then deploys it to [the release environment described in this table](README.md#development-installations), and test-installs it on the supported Kubernetes versions.
 
--   [ ] 9.  Cherry pick fixes (only if build fails)
+-   [ ] 9.  Bring in fixes (only if the build or the tests find a problem)
 
-    At this stage, it's possible that the build fails and that you need to cherry-pick fixes either from the chart or from specific components that have a bug that needs to be fixed before the release:
+    -   **Fixes on the chart**
 
-    -   **Cherry-picking fixes on the chart**
-
-        The fixes for this failure must be merged to `master` following a successfully approved Pull Request.
-
-        You can cherry-pick the required changes with:
+        Merge the fix to the development branch first, through an approved pull request, then cherry-pick it:
 
         ```bash
         git cherry-pick <commit-hash>
@@ -140,37 +142,34 @@ The Release Manager must create a release candidate branch:
 
         Ensure the cherry-pick commit is free from any conflicts.
 
-    -   **Cherry-picking fixes on a specific component**
+    -   **Fixes on a component**
 
-        If this is the case, you should produce a new version for the component (with chart published in stable repo) that only includes the changes that introduce the fix.
+        Merge the fix to the default branch of the component's repository in the [codacy-sh](https://github.com/codacy-sh) organization. Its pipeline publishes a new version of the component's image and chart to incubator. Then raise only that component's version in `codacy/requirements.yaml` on the release branch. For a fix in the analysis worker, change the worker image tag instead, as in step 5.
 
-        Manually copy the versions from `requirements.lock` to the `requirements.yaml` file, ensuring a lock on versions (unrelated component changes are not pulled to the release) and facilitates the creation of release candidates.
+        The new version also contains everything else merged into that component since the pinned version, so check those changes with the component's owners. Publishing a fix on top of an older version needs a maintenance branch in the component's repository, which doesn't exist yet (SH-61).
 
-        Update the `requirements.yaml` with the new version of the patched component.
+        Never promote the component's chart to stable. Only the umbrella is promoted, at the end of the release pipeline.
 
-        After this, update the current version by adding a new tag:
+    If you brought in any fixes, make the next release candidate:
+
+    1.  Tag the release branch with it:
 
         ```bash
         git tag 'x.x.x-RC-<n>'
         ```
 
-        and by updating the `.version` file:
+    2.  Run the command of step 5 again, which checks the versions and sets the installation version to the new release candidate, and commit `./codacy/values.yaml`:
 
         ```bash
-        rm .version && make create_version_file update_dependencies
+        rm .version; make create_version_file update_dependencies
+        git commit -m 'release: x.x.x-RC-<n>' codacy/values.yaml
         ```
 
-        Commit these changes:
+    3.  Move the tag to that commit and push both:
 
         ```bash
-        git commit -m 'fix: bumped component y to version x.x.x'
+        git tag -f 'x.x.x-RC-<n>' && git push origin refs/tags/x.x.x-RC-<n> && git push --force-with-lease
         ```
-
-    If you cherry-picked any changes to the release branch, you must add another release candidate tag to your release branch and push it:
-
-    ```bash
-    git tag -f 'x.x.x-RC-<n>' && git push origin refs/tags/x.x.x-RC-<n> && git push --force-with-lease
-    ```
 
 ## 3. Testing and stabilizing the release
 
@@ -185,6 +184,8 @@ The Release Manager must generate the release notes and announce to stakeholders
     ```
 
     Make sure that the makefile target runs successfully and opens a pull request on the [codacy/docs repository](https://github.com/codacy/docs/pulls).
+
+    The vNext components live in the codacy-sh organization and tag their versions `sh-x.y.z`. This target hasn't been run against them yet, so check that the release notes list their changes.
 
 -   [ ] 2. Share the release candidate with all relevant stakeholders
 
@@ -236,7 +237,7 @@ The Technical Writer reviews the generated release notes by making adjustments d
 
 If there are fixes for bugs identified during the testing stage, you must [patch the current release candidate](#patching-a-release) and restart the testing and stabilization stage with the new release candidate version.
 
-When all stakeholders have approved the release candidate, give a go-ahead of the release by clicking the Manual Approval step for QA and for the Solutions Engineers in the CircleCI workflow of your release candidate branch. After this Manual Approval on CircleCI the workflow will promote the release candidate to the [stable](https://charts.codacy.com/stable/api/charts) channel.
+When all stakeholders have approved the release candidate, give a go-ahead of the release by clicking the Manual Approval step for QA and for the Solutions Engineers in the CircleCI workflow of your release candidate branch. After this Manual Approval on CircleCI the workflow will promote the release candidate, the umbrella chart only, to the [stable](https://charts.codacy.com/stable/api/charts) channel.
 
 ## 4. Launching the new release
 
@@ -276,18 +277,18 @@ Then, the Release Manager releases and announces the new version:
 
 ## Patching a release
 
--   [ ] 1.  Checkout the correct branch on this project
+A patch release, such as `20.0.1`, is the previous release with only the versions that need a fix raised:
+
+-   [ ] 1.  Create the patch branch from the release it fixes
 
     ```bash
-    git checkout 'release-6.0.1'
+    git checkout -b 'release-20.0.1' 'release-20.0.0'
     ```
 
--   [ ] 2.  Freeze a specific component
+-   [ ] 2.  Bring in only the fixes
 
-    Update the `requirements.yaml` file to use the patched version of a given component.
-
-    If you need any changes that are already merged to the master branch, you can cherry-pick them as described on step 7.1 of the section [Preparing the release for testing](#2.-preparing-the-release-for-testing).
+    Raise the version of each component that has the fix, or the worker image tag, and cherry-pick chart fixes, as described in step 9 of [Preparing the release for testing](#2-preparing-the-release-for-testing). Leave every other version as the previous release had it.
 
 -   [ ] 3.  Follow up with a normal release
 
-    Continue directly from step 4 of the section [Preparing the release for testing](#2.-preparing-the-release-for-testing).
+    Continue directly from step 4 of [Preparing the release for testing](#2-preparing-the-release-for-testing).
