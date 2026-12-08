@@ -1,0 +1,52 @@
+{{/*
+RabbitMQ's metrics for Prometheus, switched on with the services' own (global.metrics.serviceMonitor.enabled).
+
+The bundled broker's image (codacy/rabbitmq-sh, built on bitnami's) always enables the rabbitmq_prometheus plugin, which
+serves on port 15692 whatever the subchart's metrics.enabled says. So this only adds a Service for that port and a
+ServiceMonitor: switching it on doesn't change or restart the broker. It scrapes /metrics/per-object, which gives every
+number per queue (RabbitMQ 3.8's /metrics adds the queues up). The "Codacy / Analysis" dashboard's backlog panels need
+the per-queue numbers; the RabbitMQ dashboard works from either.
+*/}}
+{{- $rabbitmq := index .Values "rabbitmq-ha" }}
+{{- if and .Values.global.metrics.serviceMonitor.enabled .Values.global.rabbitmq.create }}
+{{- $name := printf "%s-metrics" ($rabbitmq.fullnameOverride | default "codacy-rabbitmq-ha") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: rabbitmq-ha
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metrics
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rabbitmq-ha
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: metrics
+      port: 15692
+      targetPort: 15692
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: rabbitmq-ha
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metrics
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq-ha
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: metrics
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  endpoints:
+    - port: metrics
+      path: /metrics/per-object
+      interval: 30s
+{{- end }}

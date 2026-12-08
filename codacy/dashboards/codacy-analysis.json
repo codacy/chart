@@ -1041,14 +1041,14 @@
     {
       "type": "timeseries",
       "title": "Messages waiting, by queue",
-      "description": "Messages waiting in each RabbitMQ queue. A queue that keeps growing means the service that reads it is down or slow. Needs RabbitMQ's metrics, which are off until the broker's Prometheus plugin is switched on.",
+      "description": "Messages waiting in each RabbitMQ queue for the service that reads it. Short peaks are normal; a queue that keeps growing means its service is down, restarting or too slow. The queue's name says which service reads it.",
       "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (queue) (rabbitmq_detailed_queue_messages_ready{namespace=\"$namespace\"})",
+          "expr": "sum by (queue) (rabbitmq_queue_messages_ready{namespace=\"$namespace\"})",
           "legendFormat": "{{queue}}",
           "refId": "A"
         }
@@ -1085,7 +1085,62 @@
       "gridPos": {
         "x": 0,
         "y": 48,
-        "w": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Messages in queues nobody reads",
+      "description": "Messages waiting in queues that have no service reading them. The service that reads the queue is down, or the queue was left behind by a component that no longer runs; such a queue only grows. Check the service, or delete the queue if nothing should read it.",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (queue) (rabbitmq_queue_messages_ready{namespace=\"$namespace\"}) > 0 and on (queue) sum by (queue) (rabbitmq_queue_consumers{namespace=\"$namespace\"}) == 0",
+          "legendFormat": "{{queue}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
         "h": 8
       },
       "datasource": {
