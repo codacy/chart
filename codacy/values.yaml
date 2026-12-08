@@ -795,6 +795,13 @@ coverage-service:
   create: true
   fullnameOverride: codacy-coverage-service
   extraEnvFrom: [{ configMapRef: { name: codacy-coverage-service-settings } }, { secretRef: { name: codacy-coverage-service-settings } }]
+  # Its JVM needs real CPU while it starts. With the chart's 100m, on a busy node it logged "Your CPU is probably
+  # starving" and the liveness check killed it before it finished starting, again and again (dev, 2026-12-08)
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  livenessProbe:
+    initialDelaySeconds: 180
 
 # The organization overview's quality metrics
 metrics-aggregation-service:
