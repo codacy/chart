@@ -259,12 +259,39 @@ global:
     #If you use git submodules to share configuration files for the tools you will need to enable this feature so codacy can detect these files on the submodules
     cloneSubmodules: false
 
+  # Monitoring with Prometheus and Grafana, off by default. To switch it on, set kamon.enabled,
+  # kamon.prometheusReporter.enabled, serviceMonitor.enabled and grafana.enabled to true (see the monitoring page of the
+  # Self-hosted docs). Every key the component charts read is listed on purpose: when the umbrella sets a nested global
+  # map, Helm fills it with the first component chart's own defaults, and those then apply to every chart. With keys
+  # missing here, the newer charts lost kamon.jaeger.enabled and ran Kamon's Jaeger module with nothing to send to
   metrics:
+    kamon:
+      enabled: false
+      prometheusReporter:
+        enabled: false
+      jaeger:
+        # A string on purpose: the charts only write CONFIG_FORCE_kamon_modules_jaeger_enabled when this is truthy, and
+        # the newer ones need it written to keep the Jaeger module off
+        enabled: "false"
+        port: 6831
+      statusPage:
+        enabled: false
     serviceMonitor:
       enabled: false
+      metricsToDrop: ""
     grafana:
       enabled: false
       label: "grafana_dashboard"
+      # The component charts' dashboards and alerts only render from files passed in values. The umbrella ships its
+      # dashboards from its dashboards/ folder instead (templates/grafana-dashboards.yaml)
+      dashboards:
+        enabled: false
+        label: "grafana_dashboard"
+        files: {}
+      alerts:
+        enabled: false
+        label: "grafana_alert"
+        files: {}
 
 codacy-ingress:
   create: true
