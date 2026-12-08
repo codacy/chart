@@ -45,6 +45,9 @@ spec:
     metadata: { labels: { app: support-bundle } }
     spec:
       backoffLimit: 0
+      # A bundle that can't run (for example, its image can't be pulled: a pod in ImagePullBackOff never fails on its
+      # own) ends as failed instead of running forever. Generous: a bundle also waits up to keepSeconds for kubectl cp
+      activeDeadlineSeconds: 7200
       ttlSecondsAfterFinished: 86400
       template:
         metadata: { labels: { app: support-bundle, codacy.com/log-category: services } }
@@ -83,6 +86,10 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 1
+      # With concurrencyPolicy Forbid, a job that never ends blocks every later run. A pod in ImagePullBackOff never
+      # fails on its own: on dev, a wrong image tag stopped pruning for 9 days. The deadline fails it instead, and the
+      # next night's run starts
+      activeDeadlineSeconds: 3600
       ttlSecondsAfterFinished: 3600
       template:
         metadata: { labels: { app: support-bundle, codacy.com/log-category: services } }
