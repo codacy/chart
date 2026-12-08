@@ -791,8 +791,8 @@ analysis-scheduler:
 
 # Coverage reports and the coverage pages; its own Postgres (coveragedb), see global.coveragedb
 coverage-service:
-  # Off until coverage-service-sh is published and its own Postgres instance is in the chart
-  create: false
+  # On: the website sends every coverage report from customers' CI to coverage-service, so without it uploads fail
+  create: true
   fullnameOverride: codacy-coverage-service
   extraEnvFrom: [{ configMapRef: { name: codacy-coverage-service-settings } }, { secretRef: { name: codacy-coverage-service-settings } }]
 
