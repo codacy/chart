@@ -1,0 +1,71 @@
+{{- if .Values.telemetry.enabled }}
+{{- $endpoint := required "telemetry.endpoint is required when telemetry.enabled is true" .Values.telemetry.endpoint }}
+{{- /* A weekly time picked from the namespace and release name, so installs don't all report at once and the time
+   stays the same across upgrades */}}
+{{- $seed := adler32sum (printf "%s/%s" .Release.Namespace .Release.Name) | int }}
+{{- $schedule := .Values.telemetry.schedule | default (printf "%d %d * * %d" (mod $seed 60) (mod (div $seed 60) 24) (mod (div $seed 1440) 7)) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-usage-report
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+type: Opaque
+stringData:
+  token: {{ include "codacy.usageReport.jobToken" . | quote }}
+---
+# Sends the usage report (counts only; Admin > Usage shows exactly what) to Codacy once a week
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: codacy-usage-report
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  schedule: {{ $schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata: { labels: { app: usage-report } }
+    spec:
+      # The script retries the send itself; the pod never restarts
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata: { labels: { app: usage-report } }
+        spec:
+          restartPolicy: Never
+          {{- include "codacy.logs.restrictedPod" . | nindent 10 }}
+          containers:
+          - name: send
+            image: {{ .Values.telemetry.image | quote }}
+            imagePullPolicy: IfNotPresent
+            {{- include "codacy.logs.restrictedContainer" . | nindent 12 }}
+            env:
+            - { name: ENDPOINT, value: {{ $endpoint | quote }} }
+            - { name: TOKEN, valueFrom: { secretKeyRef: { name: codacy-usage-report, key: token } } }
+            {{- with .Values.telemetry.proxy }}
+            - { name: https_proxy, value: {{ . | quote }} }
+            {{- end }}
+            command: [/bin/sh, -c]
+            args:
+            - |
+              set -eu
+              wget -qO /tmp/response --header "X-Codacy-Usage-Report-Token: $TOKEN" \
+                http://codacy-api/api/v3/admin/usage-report
+              # Codacy receives the report itself, without the API's "data" wrapper
+              sed -e 's/^{"data"://' -e 's/}$//' /tmp/response > /tmp/report
+              for attempt in 1 2 3; do
+                if wget -qO- --header "Content-Type: application/json" --post-file /tmp/report "$ENDPOINT"; then
+                  echo "Usage report sent to $ENDPOINT"
+                  exit 0
+                fi
+                echo "Attempt $attempt to send the usage report to $ENDPOINT failed"
+                [ "$attempt" -lt 3 ] && sleep $((attempt * 60))
+              done
+              echo "Usage report not sent; the next try is next week"
+              exit 1
+            resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+{{- end }}

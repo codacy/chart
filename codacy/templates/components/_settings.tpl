@@ -157,7 +157,14 @@ CONFIG_FORCE_codacy_email_smtp_port: {{ (.smtp).port | default 25 | toString | q
 CONFIG_FORCE_codacy_email_smtp_protocol: {{ (.smtp).protocol | default "smtp" | quote }}
 {{- end }}{{ end }}
 {{- end -}}
+{{- /* The usage report job's token, derived from cryptoSecret so it needs no value of its own */}}
+{{- define "codacy.usageReport.jobToken" -}}
+{{- printf "%s:usage-report" .Values.global.play.cryptoSecret | sha256sum -}}
+{{- end -}}
 {{- define "codacy.settings.website.secrets" -}}
+{{- if .Values.telemetry.enabled }}
+CONFIG_FORCE_codacy_selfHosted_usageReport_jobToken: {{ include "codacy.usageReport.jobToken" . | quote }}
+{{- end }}
 CONFIG_FORCE_akka_http_session_server__secret: {{ .Values.global.akka.sessionSecret | quote }}
 CONFIG_FORCE_codacy_cache_secret: {{ .Values.global.cacheSecret | quote }}
 CONFIG_FORCE_codacy_license_value: {{ .Values.global.codacy.license | default "" | quote }}

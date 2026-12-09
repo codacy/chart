@@ -397,6 +397,18 @@ upgrade:
   createDatabases: true
   postgresImage: postgres:16.6-alpine
 
+# Usage reports (SH-28): once a week, counts of seats, users, repositories and versions sent to Codacy over HTTPS.
+# Counts only: no names, e-mail addresses, code or repository details. Admin > Usage shows exactly what is sent.
+telemetry:
+  enabled: false
+  # Where reports go; required when enabled
+  endpoint: ""
+  # A cron schedule. Empty picks a weekly time from the release name, so installs don't all report at once
+  schedule: ""
+  # The HTTPS proxy the job goes through, if the cluster reaches the internet through one
+  proxy: ""
+  image: alpine:3.19.1
+
 logging:
   # Defaults to the fluentdoperator values above
   bucket: null
