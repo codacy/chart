@@ -36,6 +36,8 @@ The vNext services 17.x didn't have, and how the others reach them. Setting name
 {{- define "codacy.settings.seatService.config" -}}
 {{ include "codacy.settings.dbConfig" (dict "db" (include "codacy.db" (dict "root" . "key" "seatdb" "database" "seat") | fromYaml) "prefix" "CONFIG_FORCE_db_seat" "nameKey" "name" "userKey" "username") }}
 {{ include "codacy.settings.dbConfig" (dict "db" .Values.global.defaultdb "prefix" "CONFIG_FORCE_db_accounts" "nameKey" "name" "userKey" "username") }}
+{{- /* Public repositories on a company's own Git server are internal, so their committers are seats too */}}
+CONFIG_FORCE_seat__service_billing_seats__on__every__repository: "true"
 {{- end -}}
 {{- define "codacy.settings.seatService.secrets" -}}
 CONFIG_FORCE_db_seat_password: {{ (include "codacy.db" (dict "root" . "key" "seatdb" "database" "seat") | fromYaml).postgresqlPassword | quote }}

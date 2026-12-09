@@ -48,42 +48,42 @@ dependencies:
 # One repository listener per Git provider (each serves its provider's queue)
 - name: listener-sh
   alias: listener-github
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-github.create
 
 - name: listener-sh
   alias: listener-gitlab
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-gitlab.create
 
 - name: listener-sh
   alias: listener-bitbucket
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-bitbucket.create
 
 - name: listener-sh
   alias: listener-github-enterprise
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-github-enterprise.create
 
 - name: listener-sh
   alias: listener-gitlab-enterprise
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-gitlab-enterprise.create
 
 - name: listener-sh
   alias: listener-bitbucket-enterprise
-  version: "2.1.1"
+  version: "2.1.4"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/repository-listener-sh.git
   condition: listener-bitbucket-enterprise.create
@@ -104,7 +104,7 @@ dependencies:
 
 - name: codacy-api-sh
   alias: codacy-api
-  version: "2.2.9"
+  version: "2.2.10"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-website-sh.git
   condition: codacy-api.create
@@ -134,7 +134,7 @@ dependencies:
 
 - name: seat-service-sh
   alias: seat-service
-  version: "1.0.2"
+  version: "1.0.3"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/seat-service-sh.git
   condition: seat-service.create

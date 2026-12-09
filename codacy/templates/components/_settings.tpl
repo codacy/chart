@@ -294,6 +294,8 @@ CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_serverName: 
 CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_portNumber: {{ ($db.service).port | default 5432 | toString | quote }}
 CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_databaseName: {{ $db.postgresqlDatabase | quote }}
 CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_user: {{ $db.postgresqlUsername | quote }}
+{{- /* A license's seat limit covers public repositories too, since on a company's own Git server they are internal */}}
+CONFIG_FORCE_codacy_selfHosted_seatsOnEveryRepository: "true"
 {{- end -}}
 {{- define "codacy.settings.listener.secrets" -}}
 CONFIG_FORCE_codacy_listener_service_db_default_psql_db_properties_password: {{ .Values.global.defaultdb.postgresqlPassword | quote }}
