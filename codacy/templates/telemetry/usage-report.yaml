@@ -58,7 +58,7 @@ spec:
               # Codacy receives the report itself, without the API's "data" wrapper
               sed -e 's/^{"data"://' -e 's/}$//' /tmp/response > /tmp/report
               for attempt in 1 2 3; do
-                if wget -qO- --header "Content-Type: application/json" --post-file /tmp/report "$ENDPOINT"; then
+                if wget -qO /dev/null --header "Content-Type: application/json" --post-file /tmp/report "$ENDPOINT"; then
                   echo "Usage report sent to $ENDPOINT"
                   exit 0
                 fi
