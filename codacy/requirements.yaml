@@ -104,7 +104,7 @@ dependencies:
 
 - name: codacy-api-sh
   alias: codacy-api
-  version: "2.2.7"
+  version: "2.2.9"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-website-sh.git
   condition: codacy-api.create
@@ -125,7 +125,7 @@ dependencies:
 
 - name: codacy-spa-sh
   alias: codacy-spa
-  version: "1.3.7"
+  version: "1.3.8"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-spa-sh.git
   condition: codacy-spa.create
