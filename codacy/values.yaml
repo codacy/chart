@@ -396,6 +396,9 @@ upgrade:
   # with external databases. The user needs CREATEDB, or create them beforehand
   createDatabases: true
   postgresImage: postgres:16.6-alpine
+  # Upgrading from 17.x's broker (RabbitMQ 3.8), whose queues don't carry over to the new one: how long the services get
+  # to empty the queues they read before the upgrade goes on (templates/upgrade/rabbitmq-drain.yaml). 0 skips the wait
+  rabbitmqDrainMinutes: 5
 
 # Usage reports (SH-28): once a week, counts of seats, users, repositories and versions sent to Codacy over HTTPS.
 # Counts only: no names, e-mail addresses, code or repository details. Admin > Usage shows exactly what is sent.
@@ -579,49 +582,37 @@ portal:
 ## Defaults for Internal Storage coming from requirements
 ## These values are ignored if 'create: false' in the global variables
 
+# The bundled RabbitMQ (templates/rabbitmq/bundled.yaml), run when global.rabbitmq.create is true: codacy/rabbitmq-sh
+# (codacy-sh/rabbitmq-sh), the official RabbitMQ 4.2 with the delayed-message-exchange plugin that engine, portal and
+# coverage-service need for `codacy.delayed.topic`, and Khepri off (with Khepri a delayed topic exchange drops its
+# messages). One node, on a volume of its own: 17.x's broker (RabbitMQ 3.8) can't be upgraded in place, so an upgrade from
+# 17.x starts this one empty and keeps the old volume (data-codacy-rabbitmq-ha-0) for a rollback. The key keeps 17.x's
+# name, so 17.x values for storage, resources and placement still apply; its Bitnami-only keys (auth, extraPlugins,
+# rabbitmqErlangCookie and the like) are ignored. The user comes from global.rabbitmq
 rabbitmq-ha:
-  # The Erlang cookie (as in 17.x's values-production.yaml). templates/rabbitmq-erlang-cookie.yaml keeps it in the Secret
-  # auth.existingErlangSecret names; without one, the install keeps the cookie it has
-  rabbitmqErlangCookie: "PLEASE_CHANGE_ME_TO_A_RANDOM_STR" # Generate one with `cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 32 | head -n 1`
-  fullnameOverride: codacy-rabbitmq-ha
-  global:
-    imagePullSecrets:
-      - docker-credentials
-  # bitnami's RabbitMQ 3.8.35 (the broker 17.x ran) with the delayed-message-exchange plugin (codacy-sh/rabbitmq-sh):
-  # engine, portal and coverage-service declare `codacy.delayed.topic`, an x-delayed-message exchange, and without the
-  # plugin their RabbitMQ setup stops there. Changing the image restarts the broker once
   image:
     repository: codacy/rabbitmq-sh
-    tag: "sh-0.0.1"
-  extraPlugins: "rabbitmq_auth_backend_ldap rabbitmq_delayed_message_exchange"
-  # Without requests the broker is BestEffort, the lowest CPU priority: on a busy node its liveness check
-  # (rabbitmq-diagnostics, an Erlang VM of its own) took over two minutes against a 20 s timeout, so a healthy broker
-  # was killed again and again. No memory limit: RabbitMQ 3.8 sizes its memory alarm from the host, not the container
+    tag: "sh-1.0.0"
+  # Storage for the broker's queues. Changing it after the first install needs the volume resized by hand
+  persistence: {}
+    # size: 8Gi
+    # storageClass: ""
+  # Without requests the broker is BestEffort, the lowest CPU priority. The memory limit also sets RabbitMQ's memory
+  # alarm, which blocks publishers at memoryHighWatermark of it (by default 60%) instead of the container being killed
   resources:
     requests: { cpu: 200m, memory: 256Mi }
+    limits: { memory: 2Gi }
+  # memoryHighWatermark: "0.6"
+  # More rabbitmq.conf settings, as name: value
+  settings: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
   # Erlang's schedulers busy-wait for work by default, which shows as constant CPU use in a container that shares
   # its node; the broker loses nothing measurable without it
   extraEnvVars:
     - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
       value: "+sbwt none +sbwtdcpu none +sbwtdio none"
-  auth:
-    existingErlangSecret: codacy-rabbitmq-erlang-cookie
-    username: rabbitmq-codacy
-    password: CHANGEME
-  prometheus:
-    operator:
-      enabled: false
-  podManagementPolicy: Parallel
-  forceBoot: true # Allows a graceful recovery from 'Waiting for Mnesia tables' in case all rabbitmq pods restart.
-  loadDefinition: # Loads rabbitmq-secret.yaml to ensure that all queues are created upon rabbitmq restart.
-    enabled: true
-    existingSecret: rabbitmq-load-definition
-  extraConfiguration: |
-    management.load_definitions = /app/load_definition.json
-  # Restarts RabbitMQ once on the upgrade that adds the user to rabbitmq-secret.yaml, so an install whose broker already
-  # rejects global.rabbitmq.rabbitmqPassword picks it up. Password changes restart it anyway (the subchart's checksum/secret).
-  podAnnotations:
-    codacy.com/load-definition: "with-user"
 
 # The bundled PostgreSQL, run when global.defaultdb.create is true (templates/postgres/bundled.yaml): codacy/postgres-sh,
 # PostgreSQL 17 with pg_partman 5.2.4 and pg_cron. For evaluation and test environments only, never production. One

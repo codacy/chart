@@ -5,14 +5,6 @@ dependencies:
   condition: global.minio.create
   alias: rustfs
 
-# Bitnami's RabbitMQ 7.5.7 with its pull-secret helper fixed (see vendor/README.md): the upstream copy turned
-# global.imagePullSecrets entries like {name: docker-credentials} into "map[name:docker-credentials]"
-- name: rabbitmq
-  version: 7.5.7
-  repository: file://../vendor/rabbitmq
-  condition: global.rabbitmq.create
-  alias: rabbitmq-ha
-
 # vNext: the -sh components merged on 2026-11-28 are pinned to their exact incubator versions, so this branch
 # installs what the forks' master pipelines published. The release promotes these versions to stable (never earlier:
 # 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. crow-sh and the other new

@@ -1,11 +1,10 @@
 {{/*
 RabbitMQ's metrics for Prometheus, switched on with the services' own (global.metrics.serviceMonitor.enabled).
 
-The bundled broker's image (codacy/rabbitmq-sh, built on bitnami's) always enables the rabbitmq_prometheus plugin, which
-serves on port 15692 whatever the subchart's metrics.enabled says. So this only adds a Service for that port and a
-ServiceMonitor: switching it on doesn't change or restart the broker. It scrapes /metrics/per-object, which gives every
-number per queue (RabbitMQ 3.8's /metrics adds the queues up). The "Codacy / Analysis" dashboard's backlog panels need
-the per-queue numbers; the RabbitMQ dashboard works from either.
+The bundled broker's image (codacy/rabbitmq-sh) always enables the rabbitmq_prometheus plugin, which serves on port 15692.
+So this only adds a Service for that port and a ServiceMonitor: switching it on doesn't change or restart the broker. It
+scrapes /metrics/per-object, which gives every number per queue (/metrics adds the queues up). The "Codacy / Analysis"
+dashboard's backlog panels need the per-queue numbers; the RabbitMQ dashboard works from either.
 */}}
 {{- $rabbitmq := index .Values "rabbitmq-ha" }}
 {{- if and .Values.global.metrics.serviceMonitor.enabled .Values.global.rabbitmq.create }}
@@ -20,8 +19,9 @@ metadata:
     app.kubernetes.io/component: metrics
 spec:
   type: ClusterIP
+  # The broker's pods (templates/rabbitmq/bundled.yaml)
   selector:
-    app.kubernetes.io/name: rabbitmq-ha
+    app: codacy-rabbitmq
     app.kubernetes.io/instance: {{ .Release.Name }}
   ports:
     - name: metrics

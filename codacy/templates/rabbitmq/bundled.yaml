@@ -1,0 +1,167 @@
+{{- /* The bundled RabbitMQ, run when global.rabbitmq.create is true: codacy/rabbitmq-sh (codacy-sh/rabbitmq-sh), the
+       official RabbitMQ 4.2 image with the delayed-message-exchange plugin. Settings come from rabbitmq-ha (the key 17.x
+       used), so 17.x values for its storage, resources and placement still apply.
+
+       - One node, named rabbit@localhost so its data doesn't depend on the pod's name. Its Erlang cookie is the one
+         RabbitMQ writes to $HOME at start, which is a scratch directory: only the CLI in the same container uses it, and
+         on the data volume fsGroup could give the file group permissions, which Erlang refuses.
+       - Khepri stays off (the image's RABBITMQ_FEATURE_FLAGS=-khepri_db, repeated here): with Khepri, a delayed exchange
+         of x-delayed-type topic drops every message when its delay ends, and codacy.delayed.topic is one.
+       - The user, the listener's topology and its dead-letter policy are imported from rabbitmq-load-definition
+         (rabbitmq-secret.yaml) on every start. The services declare everything else themselves.
+       - RabbitMQ 4.2 sizes its memory alarm from the node's memory, not the container's limit, so the limit is passed in
+         (total_memory_available_override_value): the alarm then blocks publishers at 60% of it, before the container
+         is killed.
+
+       It replaces 17.x's broker (Bitnami's chart and image, RabbitMQ 3.8), whose data 4.2 can't open: RabbitMQ upgrades
+       to 4.x only from 3.13. So this StatefulSet is named codacy-rabbitmq, with a volume of its own, and Helm removes the
+       old codacy-rabbitmq-ha StatefulSet. The old volume (data-codacy-rabbitmq-ha-0) stays, for a rollback to 17.x;
+       messages still waiting in the old broker don't carry over (templates/upgrade/rabbitmq-drain.yaml waits for them
+       first). The Service keeps the name codacy-rabbitmq-ha, so global.rabbitmq.host doesn't change. */ -}}
+{{- if .Values.global.rabbitmq.create }}
+{{- $cfg := index .Values "rabbitmq-ha" }}
+{{- if gt (int ($cfg.replicaCount | default 1)) 1 }}
+{{- fail (printf "rabbitmq-ha.replicaCount is %v: the bundled RabbitMQ runs one node. Set it to 1, or run your own RabbitMQ cluster (global.rabbitmq.create: false and global.rabbitmq.host; see the RabbitMQ requirements in the Codacy Self-hosted docs)" $cfg.replicaCount) }}
+{{- end }}
+{{- if contains "bitnami" (($cfg.image).repository | default "") }}
+{{- fail (printf "rabbitmq-ha.image.repository is %s: the bundled RabbitMQ no longer runs Bitnami's image. Remove rabbitmq-ha.image from your values to use the chart's codacy/rabbitmq-sh" $cfg.image.repository) }}
+{{- end }}
+{{- $name := "codacy-rabbitmq" }}
+{{- $service := $cfg.fullnameOverride | default "codacy-rabbitmq-ha" }}
+{{- $persistence := merge (dict) ($cfg.persistence | default dict) ($cfg.persistentVolume | default dict) }}
+{{- $labels := dict "app" $name "app.kubernetes.io/name" "rabbitmq" "app.kubernetes.io/instance" .Release.Name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+data:
+  codacy.conf: |
+    management.load_definitions = /etc/codacy-rabbitmq-definitions/load_definition.json
+    vm_memory_high_watermark.relative = {{ $cfg.memoryHighWatermark | default "0.6" }}
+    {{- range $k, $v := $cfg.settings }}
+    {{ $k }} = {{ $v }}
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service }}
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - { name: amqp, port: 5672, targetPort: amqp }
+    - { name: http-stats, port: 15672, targetPort: management }
+  selector: {{ toJson $labels }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-headless
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - { name: amqp, port: 5672, targetPort: amqp }
+  selector: {{ toJson $labels }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}-headless
+  selector:
+    matchLabels: {{ toJson $labels }}
+  template:
+    metadata:
+      labels: {{ toJson (merge (dict "codacy.com/log-category" "infrastructure") $labels) }}
+      annotations:
+        # The definitions and settings are read at start: restart the broker when they change
+        checksum/definitions: {{ include (print $.Template.BasePath "/rabbitmq-secret.yaml") . | sha256sum }}
+        checksum/config: {{ printf "%v%v" $cfg.settings $cfg.memoryHighWatermark | sha256sum }}
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      {{- with $cfg.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $cfg.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $cfg.affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      # Time for the broker to close connections and write its queues on shutdown
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: rabbitmq
+          image: "{{ ($cfg.image).registry | default "docker.io" }}/{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          command: ["bash", "-c"]
+          args:
+            - |
+              cp /etc/codacy-rabbitmq/codacy.conf /etc/rabbitmq/conf.d/20-codacy.conf
+              echo "total_memory_available_override_value = ${MEMORY_LIMIT}" >> /etc/rabbitmq/conf.d/20-codacy.conf
+              exec docker-entrypoint.sh rabbitmq-server
+          env:
+            - { name: RABBITMQ_NODENAME, value: rabbit@localhost }
+            - { name: HOME, value: /var/run/rabbitmq-home }
+            - { name: RABBITMQ_FEATURE_FLAGS, value: "-khepri_db" }
+            # The container's memory limit in bytes, or the node's allocatable memory when there's no limit
+            - name: MEMORY_LIMIT
+              valueFrom: { resourceFieldRef: { containerName: rabbitmq, resource: limits.memory } }
+            {{- with $cfg.extraEnvVars }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - { name: amqp, containerPort: 5672 }
+            - { name: management, containerPort: 15672 }
+            - { name: metrics, containerPort: 15692 }
+          # TCP checks: the rabbitmq-diagnostics CLI starts an Erlang VM of its own, which took minutes on a busy node
+          startupProbe:
+            tcpSocket: { port: amqp }
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            tcpSocket: { port: amqp }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: amqp }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+            - { name: home, mountPath: /var/run/rabbitmq-home }
+            - { name: config, mountPath: /etc/codacy-rabbitmq, readOnly: true }
+            - { name: definitions, mountPath: /etc/codacy-rabbitmq-definitions, readOnly: true }
+      volumes:
+        - name: home
+          emptyDir: { sizeLimit: 16Mi }
+        - name: config
+          configMap: { name: {{ $name }} }
+        - name: definitions
+          secret: { secretName: rabbitmq-load-definition }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with ($persistence.storageClass | default "") }}
+        storageClassName: {{ if eq . "-" }}""{{ else }}{{ . | quote }}{{ end }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $persistence.size | default "8Gi" }}
+{{- end }}

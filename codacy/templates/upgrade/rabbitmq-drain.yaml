@@ -1,0 +1,98 @@
+{{- /* The upgrade from a 17.x broker (Bitnami's codacy-rabbitmq-ha StatefulSet, RabbitMQ 3.8). The new broker starts empty
+       on a volume of its own (templates/rabbitmq/bundled.yaml), so messages still waiting in the old one don't carry
+       over. Before the upgrade changes anything, this job gives the services, still running, up to
+       upgrade.rabbitmqDrainMinutes to empty the queues they read, then logs what is left. Queues nobody reads (17.x's
+       leftovers, dead-letter queues) never empty, so it doesn't wait for them, and only counts them. It never fails the
+       upgrade, and stays for a week so its log can be read (kubectl logs job/codacy-rabbitmq-drain). Once the old
+       StatefulSet is gone it isn't rendered again. */ -}}
+{{- if and .Values.global.rabbitmq.create (gt (int (.Values.upgrade.rabbitmqDrainMinutes | default 0)) 0) }}
+{{- if lookup "apps/v1" "StatefulSet" .Release.Namespace "codacy-rabbitmq-ha" }}
+{{- $cfg := index .Values "rabbitmq-ha" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-rabbitmq-drain
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+type: Opaque
+stringData:
+  username: {{ .Values.global.rabbitmq.rabbitmqUsername | quote }}
+  password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: codacy-rabbitmq-drain
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels: { app: codacy-rabbitmq-drain, codacy.com/log-category: infrastructure }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      containers:
+        - name: drain
+          # The new broker's image, which has curl and bash
+          image: "{{ ($cfg.image).registry | default "docker.io" }}/{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          command: ["bash", "-c"]
+          args:
+            - |
+              url="http://{{ .Values.global.rabbitmq.host }}:15672/api/queues/%2F?columns=name,messages,consumers"
+              deadline=$(( $(date +%s) + {{ int .Values.upgrade.rabbitmqDrainMinutes }} * 60 ))
+              # One "name messages consumers" line per queue, whatever order the API gives the fields in. A queue the
+              # broker has no statistics for yet (they come every few seconds) has no message count: -1, "unknown"
+              queues() {
+                # (|| [ -n "$q" ]: the answer doesn't end in a newline, and read alone would drop the last queue)
+                curl -fsS --max-time 30 -u "$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD" "$url" | sed 's/},{/}\n{/g' | while read -r q || [ -n "$q" ]; do
+                  name=$(sed -n 's/.*"name":"\([^"]*\)".*/\1/p' <<< "$q")
+                  [ -n "$name" ] || continue
+                  echo "$name $(sed -n 's/.*"messages":\([0-9]*\).*/\1/p' <<< "$q" | grep . || echo -1) $(sed -n 's/.*"consumers":\([0-9]*\).*/\1/p' <<< "$q" | grep . || echo 0)"
+                done
+                return "${PIPESTATUS[0]}"
+              }
+              show() { awk '{print "  " $1 ": " ($2 < 0 ? "unknown" : $2)}'; }
+              echo "Upgrading from RabbitMQ 3.8: the new broker starts empty. Waiting up to {{ int .Values.upgrade.rabbitmqDrainMinutes }} minutes for the services to empty their queues"
+              while :; do
+                if ! list=$(queues); then
+                  echo "Couldn't read the old broker's queues; not waiting. Messages still in it don't carry over."
+                  exit 0
+                fi
+                waiting=$(awk '$2 != 0 && $3 > 0' <<< "$list")
+                if [ -z "$waiting" ] || [ "$(date +%s)" -ge "$deadline" ]; then break; fi
+                echo "Messages waiting in $(wc -l <<< "$waiting") queues the services read; checking again in 15 seconds:"
+                show <<< "$waiting"
+                sleep 15
+              done
+              if [ -n "$waiting" ]; then
+                echo "Time's up. These messages don't carry over to the new broker:"
+                show <<< "$waiting"
+              else
+                echo "Every queue the services read is empty."
+              fi
+              unread=$(awk '$2 != 0 && $3 == 0' <<< "$list")
+              if [ -n "$unread" ]; then
+                echo "Queues no service reads (17.x leftovers, dead letters), which don't carry over either:"
+                show <<< "$unread"
+              fi
+          env:
+            - name: RABBITMQ_USERNAME
+              valueFrom: { secretKeyRef: { name: codacy-rabbitmq-drain, key: username } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: codacy-rabbitmq-drain, key: password } }
+          resources: { limits: { memory: 64Mi } }
+{{- end }}
+{{- end }}

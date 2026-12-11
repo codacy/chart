@@ -305,16 +305,15 @@ codacy-spa:
       cpu: 10m
       memory: 64Mi # measured 35Mi
 
+# The bundled RabbitMQ 4.2 (see rabbitmq-ha in values.yaml). 17.x's rabbitmqErlangCookie and persistentVolume.enabled
+# are no longer needed: the broker always keeps its queues on a volume
 rabbitmq-ha:
-  replicaCount: 1
-  rabbitmqErlangCookie:  <--- erlang-cookie ---> # Generate one with `openssl rand -base64 32 | tr -dc 'a-zA-Z0-9'`
-  persistentVolume:
-    enabled: true
+  persistence:
     size: 8Gi
-  # No CPU limit: a throttled broker fails its own liveness check (seen on dev, Dec 2026)
+  # No CPU limit: a throttled broker is slow to answer. The memory limit also sets RabbitMQ's memory alarm (60% of it)
   resources:
     limits:
-      memory: 1200Mi
+      memory: 2Gi
     requests:
       cpu: 200m
       memory: 256Mi # measured 148Mi
