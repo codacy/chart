@@ -2,7 +2,8 @@ controller:
   ingressClass: nginx
   publishService:
     enabled: true
-  service:
+  ## Uncomment service: with either setting below.
+  #service:
     ## Use this annotation if you want private load balancers on AWS
     #annotations:
     #  service.beta.kubernetes.io/aws-load-balancer-internal: "true"
@@ -10,10 +11,6 @@ controller:
     ## Use this setting do restrict the load balancer source ip ranges.
     #loadBalancerSourceRanges:
     #  - 10.0.0.0/16 # set this for the desired CIDR
-    #
-    clusterIP: "-"
-  defaultBackend:
-    clusterIP: "-"
   enableAnnotationValidations: true
 
   # resources used by the nginx controller

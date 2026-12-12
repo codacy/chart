@@ -146,7 +146,11 @@ CONFIG_FORCE_codacy_integration_segment: "false"
 CONFIG_FORCE_codacy_zendesk_enabled: "false"
 CONFIG_FORCE_codacy_stripe_daemon_active: "false"
 CONFIG_FORCE_codacy_stripe_paidSubscriptionsDaemon_active: "false"
+{{- /* Both session cookies follow the URL's scheme. The image's production.conf marks Play's session cookie Secure, and
+       browsers drop a Secure cookie on plain http (except on localhost), so login over an http:// URL lost the OAuth state
+       and came back to /login */}}
 CONFIG_FORCE_akka_http_session_cookie_secure: {{ hasPrefix "https" .Values.global.codacy.url | toString | quote }}
+CONFIG_FORCE_play_http_session_secure: {{ hasPrefix "https" .Values.global.codacy.url | toString | quote }}
 CONFIG_FORCE_remote_provider_service_port: "80"
 {{- with .Values.global.email }}{{ if include "codacy.settings.enabled" .enabled }}
 CONFIG_FORCE_codacy_email_enabled: "true"

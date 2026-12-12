@@ -2,9 +2,10 @@
 {{- /* Crow is off (crow.create). Crow bound its durable RabbitMQ queue, `crow`, to every analysis event (jobs started and
        ended, workers launched and killed, listener updates), and the queue and its bindings outlive crow: with no reader
        it would grow with every analysis until RabbitMQ's disk alarm blocks all publishing. This job deletes the queue
-       after each install or upgrade; once it's gone, the call finds nothing. It never fails the release: when the broker
-       can't be reached it says so in its log, and the queue shows on the Codacy / Analysis dashboard's "Messages in queues
-       nobody reads" panel. */ -}}
+       after each upgrade; once it's gone, the call finds nothing. A new install's broker never had crow, so the job doesn't
+       run on install (where an image pull problem made it the hook that failed the release, hiding the real cause). When
+       the broker can't be reached it says so in its log and doesn't fail, and the queue shows on the Codacy / Analysis
+       dashboard's "Messages in queues nobody reads" panel. Only a pod that can't start at all fails the upgrade. */ -}}
 {{- $rabbitmq := index .Values "rabbitmq-ha" }}
 apiVersion: v1
 kind: Secret
@@ -13,7 +14,7 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
   annotations:
-    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook": post-upgrade
     "helm.sh/hook-weight": "-10"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 type: Opaque
@@ -28,7 +29,7 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
   annotations:
-    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook": post-upgrade
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
