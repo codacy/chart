@@ -345,6 +345,8 @@ references:
             make setup_helm_repos
             if [ -f requirements.lock ] ; then rm -v requirements.lock; fi
             helm dep build ./codacy
+            # The codacy-trivy image this release ships, for codacy-trivy's scheduled database refresh
+            scripts/trivy-image-annotation.sh
             echo "Adding 'https://charts.codacy.com/${CHANNEL}'"
             helm repo add --username "${CHARTS_REPO_USER}" --password "${CHARTS_REPO_PASS}" ${HELM_REPOSITORY} https://charts.codacy.com/${CHANNEL}
             # The bundled helm-push 0.9.0 fails on a v1 parent chart (ours)

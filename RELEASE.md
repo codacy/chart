@@ -88,6 +88,7 @@ The Release Manager must create a release candidate branch:
 
     -   Every component in `codacy/requirements.yaml` must have an exact version, never a range such as `>=1.0.0`, from the incubator repository. A release must contain only what was tested.
     -   `global.workerManager.workers.config.imageVersion` in `./codacy/values.yaml` is the tag of the analysis worker's image (codacy-worker-sh). The worker is an image, not a chart, so its tag is pinned there. Check that it's the tag running on the dev environment.
+    -   The pinned codacy-tools-sh chart must record the codacy-trivy image it runs, in the annotation `codacy.com/trivy-image`. When the chart is pushed, `scripts/trivy-image-annotation.sh` copies the annotation into `./codacy/Chart.yaml`, and the push fails without it. codacy-trivy's scheduled job reads it from the stable channel and keeps that image's vulnerability databases fresh for 6 months after the release. A release without it never gets fresh databases.
 
     Then run the following command:
 
