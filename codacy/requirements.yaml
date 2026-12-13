@@ -166,6 +166,13 @@ dependencies:
   git: git@github.com:codacy-sh/ai-inventory-service-sh.git
   condition: ai-inventory-service.create
 
+# Container scanning (off by default: active-analysis-manager.create)
+- name: aam-service-sh
+  alias: active-analysis-manager
+  version: "0.1.0"
+  repository: https://charts.codacy.com/incubator
+  git: git@github.com:codacy-sh/active-analysis-manager-sh.git
+  condition: active-analysis-manager.create
 
 - name: outbound-hooks-service-sh
   alias: outbound-hooks-service

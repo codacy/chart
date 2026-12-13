@@ -144,6 +144,27 @@ CONFIG_FORCE_outboundhooks_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitm
 CONFIG_FORCE_outboundhooks_secret__encryption__key: {{ .Values.global.play.cryptoSecret | sha256sum | trunc 32 | b64enc | quote }}
 {{- end -}}
 
+{{/* ---- active-analysis-manager (container scanning): the Trivy jobs it starts read the image SBOMs srm-service stores
+     and write their reports to a bucket srm-service reads. RabbitMQ comes from global.rabbitmq, which its chart reads ---- */}}
+{{- define "codacy.settings.activeAnalysisManager.config" -}}
+{{ include "codacy.settings.dbConfig" (dict "db" (include "codacy.db" (dict "root" . "key" "activeanalysisdb" "database" "activeanalysisdb") | fromYaml) "prefix" "CONFIG_FORCE_aam_db" "nameKey" "database__name" "userKey" "user") }}
+CONFIG_FORCE_portal_host: "codacy-portal"
+CONFIG_FORCE_portal_port: "80"
+CONFIG_FORCE_srm_rest__api_interface: "codacy-srm-service"
+CONFIG_FORCE_engine_rest__api_interface: "codacy-engine"
+# The jobs run next to the service: its Role covers this namespace only
+AAM_JOBS_NAMESPACE: {{ .Release.Namespace | quote }}
+AWS_REGION: {{ .Values.logging.s3.region | quote }}
+CONFIG_FORCE_s3_client_endpoint: {{ include "codacy.logs.s3Endpoint" . | quote }}
+CONFIG_FORCE_s3_client_force__path__style: "true"
+CONFIG_FORCE_active__analysis__executor_container__scan_s3__bucket_inputs_name: {{ .Values.storage.buckets.imageSbom | quote }}
+CONFIG_FORCE_active__analysis__executor_container__scan_s3__bucket_results_name: {{ .Values.storage.buckets.containerScanResults | quote }}
+{{- end -}}
+{{- define "codacy.settings.activeAnalysisManager.secrets" -}}
+CONFIG_FORCE_aam_db_password: {{ (include "codacy.db" (dict "root" . "key" "activeanalysisdb" "database" "activeanalysisdb") | fromYaml).postgresqlPassword | quote }}
+CONFIG_FORCE_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+{{- end -}}
+
 {{/* ---- how the existing services reach the new ones, and the buckets they share ---- */}}
 {{- define "codacy.settings.websiteServices.config" -}}
 {{- range $name, $key := dict "seat-service" "seat" "coverage-service" "coverage" "metrics-aggregation-service" "metrics_aggregation" "srm-service" "srm" "ai-inventory-service" "aiinventory" "outbound-hooks-service" "outbound_hooks" }}

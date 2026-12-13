@@ -752,6 +752,7 @@ storage:
     sbom: sbom-bucket
     sbomTemp: sbom-temp
     imageSbom: image-sbom
+    containerScanResults: container-scan-results
     aiInventorySnapshot: ai-inventory-snapshot-bucket
     analysisFileIssuesSummary: analysis-file-issues-summary-bucket
     relatedCodeGraph: related-code-graph-bucket
@@ -791,6 +792,8 @@ analysis-scheduler:
   create: true
   fullnameOverride: codacy-analysis-scheduler
   extraEnvFrom: [{ configMapRef: { name: codacy-analysis-scheduler-settings } }, { secretRef: { name: codacy-analysis-scheduler-settings } }]
+  # The nightly container scanning trigger stays suspended until container scanning is on (active-analysis-manager below)
+  suspendedCronJobs: [analysis-scheduler-service-container-scan-trigger]
 
 # Coverage reports and the coverage pages; its own Postgres (coveragedb), see global.coveragedb
 coverage-service:
@@ -831,9 +834,23 @@ srm-service:
   create: true
   fullnameOverride: codacy-srm-service
   extraEnvFrom: [{ configMapRef: { name: codacy-srm-service-settings } }, { secretRef: { name: codacy-srm-service-settings } }]
+  config:
+    imageSbom:
+      # Container scanning: the image tags an organization can hold, as on Codacy Cloud (the chart's own default is 10)
+      maxImageTagsPerOrg: "1000"
 
 # The AI Risk Hub's inventory of AI usage in the code
 ai-inventory-service:
   create: true
   fullnameOverride: codacy-ai-inventory-service
   extraEnvFrom: [{ configMapRef: { name: codacy-ai-inventory-service-settings } }, { secretRef: { name: codacy-ai-inventory-service-settings } }]
+
+# Container scanning (Security > Container scanning): each night, a Trivy job scans every image SBOM the organizations
+# uploaded, so new vulnerabilities show up without a new upload. Off by default. To turn it on, set create: true here and
+# analysis-scheduler.suspendedCronJobs: [] above. The jobs pull codacy/codacy-trivy-container-scan from Docker Hub with
+# the docker-credentials Secret, and reach the object store and the internet. Its database is activeanalysisdb on
+# global.defaultdb's server (global.activeanalysisdb to place it elsewhere)
+active-analysis-manager:
+  create: false
+  fullnameOverride: codacy-active-analysis-manager
+  extraEnvFrom: [{ configMapRef: { name: codacy-active-analysis-manager-settings } }, { secretRef: { name: codacy-active-analysis-manager-settings } }]

@@ -1,0 +1,37 @@
+{{- /* Container scanning: what active-analysis-manager needs besides its own chart */ -}}
+{{- if include "codacy.service.on" (dict "root" . "name" "active-analysis-manager") }}
+{{- range $needed := list "analysis-scheduler" "srm-service" }}
+{{- if not (include "codacy.service.on" (dict "root" $ "name" $needed)) }}
+{{- fail (printf "active-analysis-manager.create is true, but %s.create is false: container scanning needs it" $needed) }}
+{{- end }}
+{{- end }}
+{{- if has "analysis-scheduler-service-container-scan-trigger" ((index .Values "analysis-scheduler").suspendedCronJobs | default list) }}
+{{- fail "active-analysis-manager.create is true, but the nightly container scanning trigger is still suspended: also set analysis-scheduler.suspendedCronJobs: []" }}
+{{- end }}
+{{- if .Values.global.minio.create }}
+# srm-service's internet-access-only NetworkPolicy keeps the container scan jobs away from private addresses, and the
+# bundled object store has one. NetworkPolicies add up, so this one lets those jobs reach it, to download the SBOM and
+# upload the report. With your own object store on a private address, allow it the same way.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: codacy-container-scan-object-store
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      internet-access-only: "true"
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rustfs
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.global.minio.port }}
+{{- end }}
+{{- end }}

@@ -17,9 +17,10 @@
   "srm-service"             (dict "config" (list "srmService") "secrets" (list "s3" "srmService"))
   "ai-inventory-service"    (dict "config" (list "aiInventory") "secrets" (list "s3" "aiInventory"))
   "outbound-hooks-service"  (dict "config" (list "outboundHooks") "secrets" (list "outboundHooks"))
+  "active-analysis-manager" (dict "config" (list "activeAnalysisManager") "secrets" (list "s3" "activeAnalysisManager"))
 }}
 {{- /* the vNext services' values keys: their settings exist only while they're installed */ -}}
-{{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" }}
+{{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" "active-analysis-manager" }}
 {{- range $component, $parts := $groups }}
 {{- if or (not (has $component $optional)) (include "codacy.service.on" (dict "root" $ "name" $component)) }}
 {{- $overrides := index $.Values.componentSettings $component | default dict }}
