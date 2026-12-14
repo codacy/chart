@@ -1,6 +1,6 @@
 global:
   codacy:
-    # vNext, optional: platform admins by e-mail (recovery), the issuer key for new-format licenses
+    # vNext: platform admins by e-mail (recovery, optional); the key that verifies the license (required, from Codacy)
     # adminEmails: ["admin@example.com"]
     # licensePublicKey: ""
     url: "http://localhost:9000"
@@ -28,8 +28,9 @@ global:
     workerManager:
       url: "codacy-worker-manager"
       port: 80
-    # Trial license. Valid for 4 users until the end of 2030
-    license: "lV5QUFrZhlibdCP/MN8pZo76B3jhPeL/RAk4E2AL2WZlGI8Vno/LfvAwnSHm26uY817I3qvEjfhIZFCkDi8R6PngiB+UiT+h8W0Blica8Sp+d5ngnh9HuhTG6xAIf7gAQxyJpn3boV87CKTO+5nHYSeJccMd+s8esMxoS84Z2xI="
+    # Required: the license file Codacy gives you, as base64 (with licensePublicKey). Without a valid license users
+    # can still log in and see their results, but no analysis runs. SH 17 licenses aren't accepted.
+    license: ""
     installation:
       version: development
     documentation:

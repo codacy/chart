@@ -5,6 +5,9 @@ global:
   codacy:
     url: <--- http://codacy.example.com ---> # This value is important for VCS configuration and badges to work
     backendUrl: <--- http://codacy.example.com ---> # This value is important for VCS configuration and badges to work
+    # The license and its public key, both from Codacy. Without a valid license no analysis runs
+    license: <--- the license file as base64 --->
+    licensePublicKey: <--- the license public key --->
     crow:
       url: <--- http://codacy.example.com/monitoring ---> # Only used with crow.create: true. Crow is off by default (see crow in values.yaml)
   play:
@@ -214,10 +217,7 @@ codacy-api:
     requests:
       cpu: 250m
       memory: 1Gi # measured 491Mi
-## By default, Codacy includes a temporary license for a limited number of users.
-## Uncomment these annotations to enter a production license provided by a Codacy representative.
-# config:
-#   license: <--- insert your Codacy license here --->
+## The license goes in global.codacy.license (above): 17.x's codacy-api.config.license isn't read.
 
 portal:
   replicaCount: 2

@@ -120,6 +120,18 @@ CONFIG_FORCE_codacy_enterprise_bitbucketEnterprise_consumerPrivateKey: {{ .consu
 {{- end }}{{ end }}
 {{- end -}}
 
+{{/* ---- license (SH-72): the website shows it and gives organizations their plan; worker-manager and
+       active-analysis-manager start no analysis without a valid one ---- */}}
+{{- define "codacy.settings.license.config" -}}
+CONFIG_FORCE_codacy_license_enabled: "true"
+{{- with .Values.global.codacy.licensePublicKey }}
+CONFIG_FORCE_codacy_license_publicKey: {{ . | quote }}
+{{- end }}
+{{- end -}}
+{{- define "codacy.settings.license.secrets" -}}
+CONFIG_FORCE_codacy_license_value: {{ .Values.global.codacy.license | default "" | quote }}
+{{- end -}}
+
 {{/* ---- website ---- */}}
 {{- define "codacy.settings.website.config" -}}
 CONFIG_FORCE_codacy_selfHosted_enabled: "true"
@@ -128,10 +140,6 @@ CONFIG_FORCE_codacy_selfHosted_adminEmails: {{ join "," . | quote }}
 {{- end }}
 {{- /* Every organization gets webhooks while their service runs, instead of an admin enabling each one */}}
 CONFIG_FORCE_codacy_selfHosted_webhooksForEveryOrganization: {{ include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") | empty | not | toString | quote }}
-CONFIG_FORCE_codacy_license_enabled: "true"
-{{- with .Values.global.codacy.licensePublicKey }}
-CONFIG_FORCE_codacy_license_publicKey: {{ . | quote }}
-{{- end }}
 CONFIG_FORCE_codacy_supportBundles_enabled: {{ .Values.logging.supportBundles.enabled | toString | quote }}
 CONFIG_FORCE_codacy_supportBundles_endpoint: {{ include "codacy.logs.s3Endpoint" . | quote }}
 CONFIG_FORCE_codacy_supportBundles_bucket: {{ .Values.logging.supportBundles.bucket | quote }}
@@ -171,7 +179,6 @@ CONFIG_FORCE_codacy_selfHosted_usageReport_jobToken: {{ include "codacy.usageRep
 {{- end }}
 CONFIG_FORCE_akka_http_session_server__secret: {{ .Values.global.akka.sessionSecret | quote }}
 CONFIG_FORCE_codacy_cache_secret: {{ .Values.global.cacheSecret | quote }}
-CONFIG_FORCE_codacy_license_value: {{ .Values.global.codacy.license | default "" | quote }}
 CONFIG_FORCE_codacy_supportBundles_accessKey: {{ .Values.global.minio.accessKey | quote }}
 CONFIG_FORCE_codacy_supportBundles_secretKey: {{ .Values.global.minio.secretKey | quote }}
 # Cloud billing and support integrations the services still read: placeholders, they're switched off above

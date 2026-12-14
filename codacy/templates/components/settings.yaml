@@ -2,9 +2,9 @@
        Groups come from components/_settings.tpl; componentSettings.<component>.config/secrets add or override, and may
        reference other values ({{ .Values.global... }}) */ -}}
 {{- $groups := dict
-  "website"                 (dict "config" (list "s3" "rabbit" "dbPoolsNoJobs" "providers" "website" "websiteServices") "secrets" (list "s3" "rabbit" "dbPasswords" "play" "providers" "website"))
+  "website"                 (dict "config" (list "s3" "rabbit" "dbPoolsNoJobs" "providers" "license" "website" "websiteServices") "secrets" (list "s3" "rabbit" "dbPasswords" "play" "providers" "license" "website"))
   "engine"                  (dict "config" (list "s3" "rabbit" "dbPools" "engineServices") "secrets" (list "s3" "rabbit" "dbPasswords" "play" "engine"))
-  "worker-manager"          (dict "config" (list "workerManager" "workerManagerServices") "secrets" (list "s3" "rabbit" "play" "workerManager"))
+  "worker-manager"          (dict "config" (list "license" "workerManager" "workerManagerServices") "secrets" (list "s3" "rabbit" "play" "license" "workerManager"))
   "remote-provider-service" (dict "config" (list "providers") "secrets" (list "providers"))
   "portal"                  (dict "config" (list "dbPoolsNoJobs" "providers" "portal" "portalServices") "secrets" (list "rabbit" "dbPasswordsNoJobs" "play" "providers" "portal"))
   "tools"                   (dict "config" (list "codacyTools") "secrets" (list "codacyTools"))
@@ -17,7 +17,7 @@
   "srm-service"             (dict "config" (list "srmService") "secrets" (list "s3" "srmService"))
   "ai-inventory-service"    (dict "config" (list "aiInventory") "secrets" (list "s3" "aiInventory"))
   "outbound-hooks-service"  (dict "config" (list "outboundHooks") "secrets" (list "outboundHooks"))
-  "active-analysis-manager" (dict "config" (list "activeAnalysisManager") "secrets" (list "s3" "activeAnalysisManager"))
+  "active-analysis-manager" (dict "config" (list "license" "activeAnalysisManager") "secrets" (list "s3" "license" "activeAnalysisManager"))
 }}
 {{- /* the vNext services' values keys: their settings exist only while they're installed */ -}}
 {{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" "active-analysis-manager" }}
