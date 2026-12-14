@@ -96,14 +96,14 @@ dependencies:
 
 - name: codacy-api-sh
   alias: codacy-api
-  version: "2.2.11"
+  version: "2.2.12"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-website-sh.git
   condition: codacy-api.create
 
 - name: worker-manager-sh
   alias: worker-manager
-  version: "3.1.0"
+  version: "3.2.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/worker-manager-sh.git
   condition: worker-manager.create
@@ -117,7 +117,7 @@ dependencies:
 
 - name: codacy-spa-sh
   alias: codacy-spa
-  version: "1.5.0"
+  version: "1.6.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-spa-sh.git
   condition: codacy-spa.create
@@ -169,7 +169,7 @@ dependencies:
 # Container scanning (off by default: active-analysis-manager.create)
 - name: aam-service-sh
   alias: active-analysis-manager
-  version: "0.2.0"
+  version: "0.3.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/active-analysis-manager-sh.git
   condition: active-analysis-manager.create
