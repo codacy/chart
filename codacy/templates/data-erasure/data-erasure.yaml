@@ -1,0 +1,187 @@
+{{- if .Values.dataErasure.enabled }}
+{{- /* Erasing deleted repositories and organizations (SH-76): a nightly job that deletes, in every database and in object
+       storage, what a deleted repository or organization leaves behind. The scripts and the list of tables are in
+       files/data-erasure/; values under dataErasure.
+
+       Each database is reached as its services reach it (global.*db, "codacy.db"), so they may be on different servers.
+       The optional services' databases are only listed while the service is installed; tables.txt lines for the others
+       are skipped. */ -}}
+{{- $cfg := .Values.dataErasure }}
+{{- $dbs := list
+  (dict "name" "accounts" "db" .Values.global.defaultdb)
+  (dict "name" "analysis" "db" .Values.global.analysisdb)
+  (dict "name" "results" "db" .Values.global.resultsdb)
+  (dict "name" "metrics" "db" .Values.global.metricsdb)
+  (dict "name" "jobs" "db" .Values.global.jobsdb)
+  (dict "name" "listener" "db" (include "codacy.listenerDb" . | fromYaml)) }}
+{{- range $spec := list (list "seat-service" "seatdb" "seat") (list "metrics-aggregation-service" "metricsaggregationdb" "metricsaggregation")
+      (list "srm-service" "itemsdb" "itemsdb") (list "srm-service" "dependenciesdb" "dependenciesdb")
+      (list "srm-service" "activeanalysisconfigdb" "activeanalysisconfigdb") (list "ai-inventory-service" "aiinventorydb" "aiinventory")
+      (list "outbound-hooks-service" "outboundhooksdb" "outboundhooks") (list "active-analysis-manager" "activeanalysisdb" "activeanalysisdb")
+      (list "coverage-service" "coveragedb" "coveragedb") (list "codacy-tools" "codacytoolsdb" "codacytoolsdb") }}
+{{- if include "codacy.service.on" (dict "root" $ "name" (index $spec 0)) }}
+{{- /* tables.txt names these databases by their default names, whatever global.<key>.postgresqlDatabase says */}}
+{{- $dbs = append $dbs (dict "name" (index $spec 2) "db" (include "codacy.db" (dict "root" $ "key" (index $spec 1) "database" (index $spec 2)) | fromYaml)) }}
+{{- end }}
+{{- end }}
+{{- /* Object key layouts per bucket ({o} an organization id, {r} a repository id), as the services write them */}}
+{{- $b := .Values.storage.buckets }}
+{{- $layouts := list
+  (list $b.aiInventorySnapshot "organizations/{o}/repositories/{r}/")
+  (list $b.relatedCodeGraph "organizations/{o}/repositories/{r}/")
+  (list $b.analysisFileIssuesSummary "analysis-file-issues-summary/repository/{r}/")
+  (list $b.fileContent "analysis-file-issues-summary/repository/{r}/")
+  (list $b.coverageAnalysis "repositories/{r}/")
+  (list $b.coverageReports "{r}/")
+  (list $b.coverageReports "repositories/{r}/")
+  (list $b.pullRequestIssuesSnapshot "repositories/{r}/")
+  (list $b.repositoryIssuesSnapshot "repositories/{r}.")
+  (list $b.repositoryIssuesSnapshot "repositories/{r}_")
+  (list $b.repositorySetup "setups/{o}/{r}.")
+  (list $b.sbom "{o}/{r}/")
+  (list $b.sbomTemp "{o}/{r}/")
+  (list $b.imageSbom "orgId/{o}/")
+  (list $b.containerScanResults "orgId/{o}/")
+  (list $b.srmDastReports "{o}/")
+  (list $b.srmPentest "{o}/")
+  (list $b.metricsAggregationDayZero "readyToBeProcessed_{o}_")
+  (list $b.metricsAggregationDayZero "{o}_") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codacy-data-erasure
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+data:
+  erase.sh: |
+    {{- .Files.Get "files/data-erasure/erase.sh" | nindent 4 }}
+  erase-objects.sh: |
+    {{- .Files.Get "files/data-erasure/erase-objects.sh" | nindent 4 }}
+  tables.txt: |
+    {{- .Files.Get "files/data-erasure/tables.txt" | nindent 4 }}
+  # name host port database user (the password is PW_<name> in the codacy-data-erasure Secret)
+  databases.txt: |
+    {{- range $dbs }}
+    {{ .name }} {{ required (printf "dataErasure: the %s database has no host" .name) .db.host }} {{ (.db.service).port | default 5432 }} {{ required (printf "dataErasure: the %s database has no name" .name) .db.postgresqlDatabase }} {{ required (printf "dataErasure: the %s database has no user" .name) .db.postgresqlUsername }}
+    {{- end }}
+  # bucket layout (see erase-objects.sh)
+  objects.txt: |
+    {{- range $layouts }}
+    {{ index . 0 }} {{ index . 1 }}
+    {{- end }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-data-erasure
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+type: Opaque
+stringData:
+  {{- range $dbs }}
+  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | quote }}
+  {{- end }}
+{{- if $cfg.objectStorage }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-data-erasure-s3
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {{ .Values.global.minio.accessKey | quote }}
+  AWS_SECRET_ACCESS_KEY: {{ .Values.global.minio.secretKey | quote }}
+{{- end }}
+---
+# Every night: the repositories and organizations accounts no longer has (plan), their objects (objects), then their
+# rows (rows). Each step stops the run on an error before the next starts; the next night tries again. Logs say what
+# each step deleted:
+#   kubectl -n {{ .Release.Namespace }} logs job/<job> --all-containers
+# To run it now:
+#   kubectl -n {{ .Release.Namespace }} create job --from=cronjob/codacy-data-erasure erasure-1
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: codacy-data-erasure
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+spec:
+  schedule: {{ $cfg.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata: { labels: { app: data-erasure } }
+    spec:
+      backoffLimit: 0
+      # The rows step starts no deletion after maxRunMinutes, and one statement lasts 15 minutes at most. This ends a run
+      # stuck past both, or one whose pod never starts (with concurrencyPolicy Forbid it would block every later run)
+      activeDeadlineSeconds: {{ mul (add (int $cfg.maxRunMinutes) 45) 60 }}
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels: { app: data-erasure, codacy.com/log-category: services }
+        spec:
+          restartPolicy: Never
+          {{- include "codacy.logs.restrictedPod" . | nindent 10 }}
+          {{- include "codacy.logs.imagePullSecrets" . | indent 10 }}
+          initContainers:
+          - name: plan
+            image: {{ $cfg.image | quote }}
+            imagePullPolicy: IfNotPresent
+            {{- include "codacy.logs.restrictedContainer" . | nindent 12 }}
+            command: [bash, /etc/codacy-data-erasure/erase.sh, plan]
+            {{- include "codacy.dataErasure.databaseStep" . | nindent 12 }}
+          {{- if $cfg.objectStorage }}
+          - name: objects
+            image: {{ .Values.storage.image | quote }}
+            imagePullPolicy: IfNotPresent
+            {{- include "codacy.logs.restrictedContainer" . | nindent 12 }}
+            command: [bash, /etc/codacy-data-erasure/erase-objects.sh]
+            env:
+            - { name: DRY_RUN, value: {{ $cfg.dryRun | toString | quote }} }
+            - { name: CONFIG, value: /etc/codacy-data-erasure }
+            - { name: WORK, value: /work }
+            - { name: HOME, value: /tmp }
+            - { name: S3_ENDPOINT, value: {{ include "codacy.logs.s3Endpoint" . | quote }} }
+            - { name: AWS_REGION, value: {{ .Values.logging.s3.region | quote }} }
+            - { name: ANALYSIS_BUCKET, value: {{ ((((.Values.global.s3).bucket).analysis).name) | default "" | quote }} }
+            envFrom: [{ secretRef: { name: codacy-data-erasure-s3 } }]
+            resources: {{ $cfg.resources | toJson }}
+            volumeMounts: {{ include "codacy.dataErasure.mounts" . }}
+          {{- end }}
+          containers:
+          - name: rows
+            image: {{ $cfg.image | quote }}
+            imagePullPolicy: IfNotPresent
+            {{- include "codacy.logs.restrictedContainer" . | nindent 12 }}
+            command: [bash, /etc/codacy-data-erasure/erase.sh, rows]
+            {{- include "codacy.dataErasure.databaseStep" . | nindent 12 }}
+          volumes:
+          - { name: config, configMap: { name: codacy-data-erasure } }
+          - { name: work, emptyDir: {} }
+          - { name: tmp, emptyDir: {} }
+{{- end }}
+
+{{- define "codacy.dataErasure.mounts" -}}
+[{ name: config, mountPath: /etc/codacy-data-erasure, readOnly: true }, { name: work, mountPath: /work }, { name: tmp, mountPath: /tmp }]
+{{- end -}}
+
+{{/* The settings of the two database steps (erase.sh plan and rows) */}}
+{{- define "codacy.dataErasure.databaseStep" -}}
+{{- $cfg := .Values.dataErasure -}}
+env:
+- { name: DRY_RUN, value: {{ $cfg.dryRun | toString | quote }} }
+- { name: MAX_RUN_MINUTES, value: {{ $cfg.maxRunMinutes | toString | quote }} }
+- { name: BATCH_ROWS, value: {{ $cfg.batchRows | toString | quote }} }
+- { name: ALLOW_MASS_ERASURE, value: {{ $cfg.allowMassErasure | toString | quote }} }
+- { name: OBJECTS, value: {{ $cfg.objectStorage | toString | quote }} }
+- { name: CONFIG, value: /etc/codacy-data-erasure }
+- { name: WORK, value: /work }
+- { name: HOME, value: /tmp }
+envFrom: [{ secretRef: { name: codacy-data-erasure } }]
+resources: {{ $cfg.resources | toJson }}
+volumeMounts: {{ include "codacy.dataErasure.mounts" . }}
+{{- end -}}

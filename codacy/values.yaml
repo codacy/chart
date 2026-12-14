@@ -413,6 +413,32 @@ telemetry:
   proxy: ""
   image: alpine:3.19.1
 
+# Erasing deleted repositories and organizations (SH-76). Deleting one in Codacy removes it at once; this nightly job
+# then erases what it leaves behind: its commits, issues, metrics and coverage in every database, and its files in
+# object storage. It only erases repositories and organizations that are no longer in the accounts database, and stops
+# without erasing anything if it can't read accounts or finds it empty. Each run logs what it erased (see
+# templates/data-erasure/data-erasure.yaml); the job's steps are in files/data-erasure/.
+dataErasure:
+  enabled: true
+  # Count what would be erased, and erase nothing
+  dryRun: false
+  # Every night, in the cluster's time zone
+  schedule: "30 1 * * *"
+  # A run starts no new deletion after this long, and the next run continues where it stopped
+  maxRunMinutes: 120
+  # Rows per DELETE statement, each its own transaction
+  batchRows: 5000
+  # Also erase their files in object storage (storage.buckets and global.s3.bucket.analysis)
+  objectStorage: true
+  # A run stops without erasing when more deleted repositories than remaining ones still have data (and over 10): the
+  # sign of a wrong accounts database. If you deleted most repositories on purpose, set true for one run
+  allowMassErasure: false
+  # psql and bash, for the database steps; the object storage step uses storage.image
+  image: postgres:16.6-alpine
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 256Mi }
+
 logging:
   # Defaults to the fluentdoperator values above
   bucket: null

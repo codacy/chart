@@ -1,0 +1,179 @@
+# What the data erasure job deletes (SH-76): the rows that deleted repositories and organizations leave behind, in
+# every Codacy database. erase.sh reads this file top to bottom and runs each line in that order.
+#
+# Columns: database, table, how, and the rows to delete (the rest of the line, an SQL condition):
+#   database   a name from the job's database list (templates/data-erasure/data-erasure.yaml). Lines for a database
+#              this install doesn't have (an optional service that's off) are skipped.
+#   table      as written in SQL ("Commit", reports_manager.report_entry). A table with partitions or child tables is
+#              handled one partition at a time; in the condition the table is t.
+#   how        batches: delete the rows a few thousand at a time (needs an index on the condition's columns)
+#              partitions: delete each partition's rows in one statement (partitioned tables without such an index)
+#   condition  :repositories and :organizations are the ids that no longer exist in accounts ("Project",
+#              "Teams_Organization"); :commits is a batch of the deleted repositories' commits (analysis "Commit").
+#
+# Order: children before their parents, so cascades find little or nothing and nothing is left without a key to find
+# it by. Consecutive :commits lines run together for each batch of commits, so a commit's rows in results, metrics and
+# analysis go before the commit itself, and an interrupted run picks the same commits up again.
+#
+# Adding a table: one line, in an order that respects its foreign keys. The job checks every line against the database
+# before deleting anything (a missing table or column stops the run).
+#
+# Not here on purpose:
+#   accounts tables with ON DELETE CASCADE to "Project" or "Teams_Organization" (the website's deletion clears them),
+#   UniqueName (names, shared with accounts), metricsaggregation repository_to_clean (metrics-aggregation's own list of
+#   deleted repositories, which keeps them out of its daily copy), queues the services empty themselves (jobs
+#   "Jobs_Job", analysis "System_TaskDependency"), shared catalogs (patterns, tools, "Commit_Author"), crow (off).
+
+# ---- analysis: pull requests, before their commits (a commit's deletion cascades to pull requests that point at it) --
+analysis           "AutoComment_PullRequestComment"        batches     "pullRequestId" IN (SELECT id FROM "PullRequest" WHERE "projectId" = ANY(:repositories))
+analysis           "AutoComment_PullRequestSummary"        batches     "pullRequestId" IN (SELECT id FROM "PullRequest" WHERE "projectId" = ANY(:repositories))
+analysis           "System_TaskPayloadPullRequest"         batches     "pullRequestId" IN (SELECT id FROM "PullRequest" WHERE "projectId" = ANY(:repositories))
+analysis           "PullRequestCommit"                     batches     "projectId" = ANY(:repositories)
+analysis           "PullRequest"                           batches     "projectId" = ANY(:repositories)
+
+# ---- each batch of commits: results, metrics, then analysis, the commit last (the engine's CommitCleaner order) ----
+# (also the results that point at these commits' overviews: the partitions' keys cascade, the parent table's doesn't)
+results            "Result_Result"                         batches     "commitId" = ANY(:commits) OR "resultOverviewId" IN (SELECT id FROM "ResultOverview_ResultOverview" WHERE "commitId" = ANY(:commits))
+results            "ResultOverview_ResultOverview"         batches     "commitId" = ANY(:commits)
+results            "ResultOverview_DeltaOverview"          batches     "commitId" = ANY(:commits)
+results            "CommitComparison"                      batches     "srcCommitId" = ANY(:commits) OR "destCommitId" = ANY(:commits)
+metrics            file_complexity                         batches     commit_id = ANY(:commits)
+metrics            commit_coverage_statistics              batches     commit_stats_id IN (SELECT id FROM commit_statistics WHERE project_id = ANY(:repositories) AND commit_id = ANY(:commits))
+metrics            dashboard_stats                         batches     commit_stats_id IN (SELECT id FROM commit_statistics WHERE project_id = ANY(:repositories) AND commit_id = ANY(:commits))
+metrics            commit_statistics                       batches     project_id = ANY(:repositories) AND commit_id = ANY(:commits)
+analysis           "AnalysisStatus"                        batches     "payloadId" IN (SELECT id FROM "System_TaskPayload" WHERE "commitId" = ANY(:commits))
+analysis           "System_TaskLog"                        batches     "payloadId" IN (SELECT id FROM "System_TaskPayload" WHERE "commitId" = ANY(:commits))
+analysis           "System_TaskPayloadPullRequest"         batches     "taskPayloadId" IN (SELECT id FROM "System_TaskPayload" WHERE "commitId" = ANY(:commits))
+analysis           "System_Task"                           batches     "commitId" = ANY(:commits)
+analysis           "System_TaskPayload"                    batches     "commitId" = ANY(:commits)
+analysis           "Commit_CommitAuthor"                   batches     "commitId" = ANY(:commits)
+analysis           "CommitComparisonOverview"              batches     "srcCommitId" = ANY(:commits) OR "destCommitId" = ANY(:commits)
+analysis           "ResultOverview_CommitMetricsOverview"  batches     "commitId" = ANY(:commits)
+analysis           "ResultOverview_CommitOverview"         batches     "commitId" = ANY(:commits)
+# 17.x clone tables: a clone has no commit or repository of its own, only the files that point at it
+analysis           "Result_Clone"                          batches     id IN (SELECT "cloneId" FROM "Result_CloneFile" WHERE "fileId" IN (SELECT id FROM "Result_File" WHERE "commitId" = ANY(:commits)))
+analysis           "ResultOverview_FilesOverview"          batches     "commitId" = ANY(:commits)
+analysis           "ResultOverview_DuplicationOverview"    batches     "commitId" = ANY(:commits)
+analysis           "ResultOverview_FilesOverviewDelta"     batches     "fileId" IN (SELECT id FROM "Result_File" WHERE "commitId" = ANY(:commits))
+analysis           "CommitComparisonFile"                  batches     "fileId" IN (SELECT id FROM "Result_File" WHERE "commitId" = ANY(:commits))
+analysis           "CommitComparisonClone"                 batches     "cloneId" IN (SELECT id FROM "Clone" WHERE "commitId" = ANY(:commits))
+analysis           "CloneFile"                             batches     "commitId" = ANY(:commits)
+analysis           "Clone"                                 batches     "commitId" = ANY(:commits)
+analysis           "Result_File"                           batches     "commitId" = ANY(:commits)
+analysis           "BranchCommit"                          batches     "commitId" = ANY(:commits)
+# A commit a remaining pull request points at stays: its deletion would cascade to that pull request
+analysis           "Commit"                                batches     id = ANY(:commits) AND NOT EXISTS (SELECT 1 FROM "PullRequest" pr WHERE pr."commonCommitId" = t.id)
+
+# ---- results: issues (the rows each commit's results point at) ----
+results            "Result_ResultMetadata"                 batches     "projectId" = ANY(:repositories)
+results            "Result_Result"                         batches     "resultDataId" IN (SELECT id FROM "Result_ResultData" WHERE "projectId" = ANY(:repositories))
+results            "Result_ResultData"                     batches     "projectId" = ANY(:repositories)
+
+# ---- metrics ----
+metrics            commit_coverage_statistics              batches     commit_stats_id IN (SELECT id FROM commit_statistics WHERE project_id = ANY(:repositories))
+metrics            dashboard_stats                         batches     project_id = ANY(:repositories)
+metrics            commit_statistics                       batches     project_id = ANY(:repositories)
+metrics            suggestion_stats                        batches     project_id = ANY(:repositories) OR organization_id = ANY(:organizations)
+
+# ---- analysis: the rest of each repository, then each organization's standards ----
+analysis           diff_file_diff                          batches     file_data_id IN (SELECT id FROM "Result_FileData" WHERE "projectId" = ANY(:repositories))
+analysis           "Result_File"                           batches     "fileDataId" IN (SELECT id FROM "Result_FileData" WHERE "projectId" = ANY(:repositories))
+analysis           "Result_FileData"                       batches     "projectId" = ANY(:repositories)
+analysis           "System_Task"                           batches     "projectId" = ANY(:repositories)
+analysis           "System_TaskPayload"                    batches     "projectId" = ANY(:repositories)
+analysis           "CommitComparisonClone"                 batches     "projectId" = ANY(:repositories)
+analysis           "CommitComparisonFile"                  batches     "projectId" = ANY(:repositories)
+analysis           "ResultOverview_CommitComparisonClone"  batches     "projectId" = ANY(:repositories)
+analysis           "ResultOverview_DirectoriesOverview"    batches     "projectId" = ANY(:repositories)
+analysis           "Commit_CommitAuthor"                   batches     "projectId" = ANY(:repositories)
+analysis           "Commit_FirstCommit"                    batches     "projectId" = ANY(:repositories)
+analysis           "ProjectActivity"                       batches     "projectId" = ANY(:repositories)
+analysis           "ProjectAnalysisCounter"                batches     "projectId" = ANY(:repositories)
+analysis           "ProjectIgnoredResult"                  batches     "projectId" = ANY(:repositories)
+analysis           "ProjectPattern"                        batches     "projectId" = ANY(:repositories)
+analysis           "Retention_RetentionData"               batches     "projectId" = ANY(:repositories)
+analysis           repository_overview                     batches     repository_id = ANY(:repositories)
+analysis           repository_setup                        batches     repository_id = ANY(:repositories)
+analysis           repository_pattern_custom_standard      batches     repository_id = ANY(:repositories)
+analysis           repository_tool_custom_standard         batches     repository_id = ANY(:repositories)
+analysis           repository_standard                     batches     repository_id = ANY(:repositories)
+# A deleted organization's standard stays while another organization's standard was made from it, or a remaining
+# repository uses it: deleting it would cascade to those
+analysis           standard_patterns                       batches     standard_id IN (SELECT s.id FROM standard s WHERE s.organization_id = ANY(:organizations) AND NOT EXISTS (SELECT 1 FROM standard c WHERE c.source_standard_id = s.id AND NOT coalesce(c.organization_id = ANY(:organizations), false)) AND NOT EXISTS (SELECT 1 FROM repository_standard rs WHERE rs.standard_id = s.id AND NOT rs.repository_id = ANY(:repositories)))
+analysis           standard_tools                          batches     standard_id IN (SELECT s.id FROM standard s WHERE s.organization_id = ANY(:organizations) AND NOT EXISTS (SELECT 1 FROM standard c WHERE c.source_standard_id = s.id AND NOT coalesce(c.organization_id = ANY(:organizations), false)) AND NOT EXISTS (SELECT 1 FROM repository_standard rs WHERE rs.standard_id = s.id AND NOT rs.repository_id = ANY(:repositories)))
+analysis           standard                                batches     organization_id = ANY(:organizations) AND NOT EXISTS (SELECT 1 FROM standard c WHERE c.source_standard_id = t.id AND NOT coalesce(c.organization_id = ANY(:organizations), false)) AND NOT EXISTS (SELECT 1 FROM repository_standard rs WHERE rs.standard_id = t.id AND NOT rs.repository_id = ANY(:repositories))
+
+# ---- accounts: what the website's deletion leaves (no foreign key to "Project" or "Teams_Organization") ----
+accounts           "Branch"                                batches     "projectId" = ANY(:repositories)
+accounts           segments_sync_status                    batches     organization_id = ANY(:organizations)
+
+# ---- listener ----
+listener           repository_metadata                     batches     project_id = ANY(:repositories)
+listener           pending_analysis                        batches     project_id = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_Github"      batches     "projectId" = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_GithubEnterprise" batches "projectId" = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_Gitlab"      batches     "projectId" = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_GitlabEnterprise" batches "projectId" = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_Bitbucket"   batches     "projectId" = ANY(:repositories)
+listener           "Listener_ProjectQueueItem_BitbucketServer" batches "projectId" = ANY(:repositories)
+
+# ---- jobs (worker-manager): a repository's analysis switch ----
+jobs               "Jobs_ProjectJob"                       batches     "projectId" = ANY(:repositories)
+
+# ---- seat-service: an organization's committers ----
+seat               email                                   batches     author_id IN (SELECT id FROM author WHERE organization_id = ANY(:organizations))
+seat               author                                  batches     organization_id = ANY(:organizations)
+seat               suggested_author                        batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+
+# ---- metrics-aggregation-service (partition retention would only clear these after up to 10 years) ----
+metricsaggregation raw_metrics_data                        partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation aggregated_metrics_daily                partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation aggregated_metrics_weekly               partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation aggregated_metrics_monthly              partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation accumulated_metrics_daily               partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation accumulated_metrics_weekly              partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation accumulated_metrics_monthly             partitions  organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+metricsaggregation day_zero_process                        batches     organization_id = ANY(:organizations)
+metricsaggregation day_zero_metric_file                    batches     day_zero_id IN (SELECT day_zero_id FROM day_zero_metric WHERE organization_id = ANY(:organizations))
+metricsaggregation day_zero_metric                         batches     organization_id = ANY(:organizations)
+metricsaggregation organization_ready_metrics              batches     organization_id = ANY(:organizations)
+
+# ---- coverage-service (its own server) ----
+coveragedb         analyser_manager.commit_file_coverage_metadata batches repository_id = ANY(:repositories)
+coveragedb         analyser_manager.commit_coverage_metadata batches  repository_id = ANY(:repositories)
+coveragedb         analyser_manager.file_coverage_metadata batches    repository_id = ANY(:repositories)
+coveragedb         analyser_manager.pull_request_coverage_metadata batches repository_id = ANY(:repositories)
+coveragedb         reports_manager.final_notification      batches     repository_id = ANY(:repositories)
+coveragedb         reports_manager.report_entry            batches     repository_id = ANY(:repositories)
+coveragedb         reports_manager.partitioned_coverage_report_file batches repository_id = ANY(:repositories)
+coveragedb         reports_manager.partitioned_coverage_report_metadata batches repository_id = ANY(:repositories)
+coveragedb         repository_manager.partitioned_pull_request_diff batches repository_id = ANY(:repositories)
+coveragedb         repository_manager.processed_pull_request batches   repository_id = ANY(:repositories)
+
+# ---- services that clean up after the deletion events themselves: the same deletions they make, in case an event
+#      was missed (srm-service, ai-inventory, outbound hooks, active analysis, codacy-tools) ----
+itemsdb            item                                    batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+itemsdb            item_history_week                       batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+itemsdb            sub_category_total                      batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+itemsdb            dast_report                             batches     organization_id = ANY(:organizations)
+itemsdb            sla_config                              batches     organization_id = ANY(:organizations)
+dependenciesdb     vulnerable_dependency_findings          batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+# Cascades to the SBOM's components, licenses, properties and dependencies, as srm-service's own deletion does
+dependenciesdb     repository_sbom                         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+dependenciesdb     sbom_locks                              batches     project_id = ANY(:repositories)
+dependenciesdb     docker_image_tags                       batches     organization_id = ANY(:organizations)
+dependenciesdb     docker_images                           batches     organization_id = ANY(:organizations)
+activeanalysisconfigdb dast_target                         batches     organization_id = ANY(:organizations)
+aiinventory        inventory_items                         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+aiinventory        inventory_resources                     batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+outboundhooks      endpoint                                batches     organization_id = ANY(:organizations)
+codacytoolsdb      pattern_feedback                        batches     organization_id = ANY(:organizations)
+activeanalysisdb   active_analysis_state                   batches     organization_id = ANY(:organizations)
+activeanalysisdb   autoconfig_runs                         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+activeanalysisdb   autoconfig_queued_analysis_kps          batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+activeanalysisdb   autoconfig_running_analysis_kps         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
+activeanalysisdb   autoconfig_running_org_kps              batches     organization_id = ANY(:organizations)
+activeanalysisdb   container_scan_queued_analysis_kps      batches     organization_id = ANY(:organizations)
+activeanalysisdb   container_scan_running_analysis_kps     batches     organization_id = ANY(:organizations)
+activeanalysisdb   dast_queued_analysis_kps                batches     organization_id = ANY(:organizations)
+activeanalysisdb   dast_running_analysis_kps               batches     organization_id = ANY(:organizations)
