@@ -674,11 +674,11 @@ workflows:
             - setup_release_db_values
 
       - codacy/microk8s_install:
-          name: install_k8s-1.30_helm-3.16.3
+          name: install_k8s-1.30_helm-3.19.0
           helm_repo: "https://charts.codacy.com/incubator"
           chart_version: $(cat .version)
           microk8s_channel: "1.30/stable"
-          helm_version: "v3.16.3"
+          helm_version: "v3.19.0"
           helm_timeout: 1200
           context: CodacyDocker
           docker_username: $DOCKER_USER
@@ -688,11 +688,11 @@ workflows:
             - helm_push_incubator
 
       - codacy/microk8s_install:
-          name: install_k8s-1.31_helm-3.16.3
+          name: install_k8s-1.31_helm-3.19.0
           helm_repo: "https://charts.codacy.com/incubator"
           chart_version: $(cat .version)
           microk8s_channel: "1.31/stable"
-          helm_version: "v3.16.3"
+          helm_version: "v3.19.0"
           helm_timeout: 1200
           context: CodacyDocker
           docker_username: $DOCKER_USER
@@ -770,8 +770,8 @@ workflows:
           type: approval
           context: CodacyDO
           requires:
-            - install_k8s-1.30_helm-3.16.3
-            - install_k8s-1.31_helm-3.16.3
+            - install_k8s-1.30_helm-3.19.0
+            - install_k8s-1.31_helm-3.19.0
             - install_k8s-1.32_helm-3.19.0
             - install_k8s-1.33_helm-3.19.0
       # Intentionally does not depend on the QA test jobs so that a manual
@@ -780,8 +780,8 @@ workflows:
           type: approval
           context: CodacyDO
           requires:
-            - install_k8s-1.30_helm-3.16.3
-            - install_k8s-1.31_helm-3.16.3
+            - install_k8s-1.30_helm-3.19.0
+            - install_k8s-1.31_helm-3.19.0
             - install_k8s-1.32_helm-3.19.0
             - install_k8s-1.33_helm-3.19.0
       - set_chart_version_release:

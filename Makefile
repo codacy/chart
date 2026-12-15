@@ -1,11 +1,12 @@
 .PHONY: setup_helm_repos
 setup_helm_repos:
-	# Add legacy Bitnami snapshot repo used by requirements.yaml (apiVersion v1)
-	helm repo add rustfs https://charts.rustfs.com
-	helm repo add codacy-stable https://charts.codacy.com/stable
-	helm repo add codacy-unstable https://charts.codacy.com/unstable
-	helm repo add codacy-incubator https://charts.codacy.com/incubator
-	helm repo add codacy-external https://charts.codacy.com/external
+	# The repositories codacy/requirements.yaml uses. --force-update: a repository of the same name with another URL
+	# (codacy/ci-do 2.8.3 has codacy-stable with a trailing slash) would otherwise stop the target
+	helm repo add rustfs https://charts.rustfs.com --force-update
+	helm repo add codacy-stable https://charts.codacy.com/stable --force-update
+	helm repo add codacy-unstable https://charts.codacy.com/unstable --force-update
+	helm repo add codacy-incubator https://charts.codacy.com/incubator --force-update
+	helm repo add codacy-external https://charts.codacy.com/external --force-update
 	helm repo update
 
 .PHONY: create_version_file
@@ -24,7 +25,7 @@ create_version_file:
 # tag; pass WORKER_VERSION=sh-x.y.z to change it.
 update_internals_versions:
 ifdef WORKER_VERSION
-	ytool -f "./codacy/values.yaml" -s global.workerManager.workers.config.imageVersion "${WORKER_VERSION}" -e
+	scripts/set-value.sh codacy/values.yaml global.workerManager.workers.config.imageVersion "${WORKER_VERSION}"
 endif
 	@tag=$$(grep -E '^[[:space:]]+imageVersion:' codacy/values.yaml | head -1 | awk '{print $$2}'); \
 	echo "Worker image tag: $$tag"; \
@@ -34,9 +35,10 @@ endif
 update_docs_versions:
 	$(eval CODACY_VERSION_NUMBER=$(shell sed -e 's/.*/v&/g' .version || echo "development"))
 	@echo "Codacy version: ${CODACY_VERSION_NUMBER}"
-	ytool -f "./codacy/values.yaml" -s global.codacy.installation.version "${CODACY_VERSION_NUMBER}" -e
+	# scripts/set-value.sh changes only the line it sets (ytool -e rewrote the whole file)
+	scripts/set-value.sh codacy/values.yaml global.codacy.installation.version "${CODACY_VERSION_NUMBER}"
 	# docs.codacy.com has one unversioned Self-hosted section, so product links go to the latest docs.
-	ytool -f "./codacy/values.yaml" -s global.codacy.documentation.version "latest" -e
+	scripts/set-value.sh codacy/values.yaml global.codacy.documentation.version latest
 
 .PHONY: helm_dep_up
 helm_dep_up:
