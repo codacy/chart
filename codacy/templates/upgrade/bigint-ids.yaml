@@ -1,0 +1,86 @@
+{{- if .Values.upgrade.bigintIds }}
+{{- /* Widening 32-bit id columns to bigint (SH-44): Codacy Cloud did it by hand, outside the migrations, so databases
+       built from the migrations still have integer ids, which stop at 2,147,483,647. Before every upgrade, this hook
+       widens the columns in files/bigint-ids/columns.txt that are still integer, with files/bigint-ids/widen.sh.
+
+       The first upgrade from 17.x does the work, locking each table while PostgreSQL rewrites it, which makes that
+       upgrade longer on large installs; later upgrades find nothing left to do. It runs after the RabbitMQ drain
+       (weight -5), when the services have the least to do. A fresh install's tables are widened at its first upgrade:
+       they don't exist yet when an install's hooks run. */ -}}
+{{- $dbs := list (dict "name" "analysis" "db" .Values.global.analysisdb) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codacy-bigint-ids
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+data:
+  widen.sh: |
+    {{- .Files.Get "files/bigint-ids/widen.sh" | nindent 4 }}
+  columns.txt: |
+    {{- .Files.Get "files/bigint-ids/columns.txt" | nindent 4 }}
+  # name host port database user (the password is PW_<name> in the codacy-bigint-ids Secret)
+  databases.txt: |
+    {{- range $dbs }}
+    {{ .name }} {{ required (printf "upgrade.bigintIds: the %s database has no host" .name) .db.host }} {{ (.db.service).port | default 5432 }} {{ .db.postgresqlDatabase }} {{ .db.postgresqlUsername }}
+    {{- end }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: codacy-bigint-ids
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+type: Opaque
+stringData:
+  {{- range $dbs }}
+  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | quote }}
+  {{- end }}
+---
+# Its log lists each column, what it found and how long each table took:
+#   kubectl -n {{ .Release.Namespace }} logs job/codacy-bigint-ids
+# The Job is removed when it succeeds and kept when it fails.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: codacy-bigint-ids
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  # A failed run leaves the tables it finished widened: the next upgrade carries on, so the Job doesn't retry on its own
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: { app: codacy-bigint-ids, codacy.com/log-category: infrastructure }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 70, seccompProfile: { type: RuntimeDefault } }
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      containers:
+      - name: widen
+        image: {{ .Values.upgrade.postgresImage | quote }}
+        securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+        command: ["sh", "/config/widen.sh"]
+        env:
+        - { name: DIR, value: /config }
+        envFrom:
+        - secretRef: { name: codacy-bigint-ids }
+        volumeMounts:
+        - { name: config, mountPath: /config, readOnly: true }
+        resources: { limits: { memory: 64Mi } }
+      volumes:
+      - name: config
+        configMap: { name: codacy-bigint-ids }
+{{- end }}

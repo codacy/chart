@@ -387,6 +387,11 @@ upgrade:
   # Creates the vNext services' databases that are missing (global.*db above), before an upgrade, or a fresh install
   # with external databases. The user needs CREATEDB, or create them beforehand
   createDatabases: true
+  # Widens 32-bit id columns to 64-bit in the analysis database, as Codacy Cloud did, so ids can't run out (SH-44,
+  # templates/upgrade/bigint-ids.yaml). Runs before every upgrade and changes only what is still 32-bit: the first
+  # upgrade from 17.x does the work, locking each table while it's rewritten, so that upgrade takes longer on large
+  # installs. false skips it
+  bigintIds: true
   postgresImage: postgres:16.6-alpine
   # Upgrading from 17.x's broker (RabbitMQ 3.8), whose queues don't carry over to the new one: how long the services get
   # to empty the queues they read before the upgrade goes on (templates/upgrade/rabbitmq-drain.yaml). 0 skips the wait

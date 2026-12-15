@@ -1,0 +1,25 @@
+# 32-bit id columns that Self-hosted widens to 64-bit (SH-44), one "database table column" per line. Read by widen.sh,
+# which the pre-upgrade hook templates/upgrade/bigint-ids.yaml runs.
+#
+# Codacy Cloud widened these columns to bigint by hand in 2024, outside the database migrations, so every database built
+# from the migrations, which is every Self-hosted install, still has them as integer: their ids stop at 2,147,483,647.
+# The list is the id columns that are bigint on Cloud production and integer in the migrations (Cloud's production
+# schema compared with the migrations on 15 Dec 2026). The columns that point at these ids, in the same database and in
+# the others, are bigint in the migrations already.
+#
+# Not listed, on purpose:
+# - id columns Cloud production still runs as integer (Commit, PullRequest, Pattern, Result_FileData and others): no
+#   Self-hosted install comes near Cloud's volume, and widening them would make the upgrade longer for nothing.
+# - the accounts database: not compared with Cloud production yet. Add its lines here once it is.
+analysis AnalysisStatus id
+analysis AutoComment_PullRequestComment id
+analysis BranchCommit id
+analysis ProjectPattern id
+analysis Result_File id
+analysis ResultOverview_DuplicationOverview id
+analysis ResultOverview_FilesOverview id
+analysis ResultOverview_FilesOverviewDelta id
+analysis Retention_RetentionData id
+analysis System_Task id
+analysis System_TaskLog id
+analysis System_TaskPayload id
