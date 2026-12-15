@@ -111,13 +111,6 @@ dependencies:
   git: git@github.com:codacy-sh/worker-manager-sh.git
   condition: worker-manager.create
 
-- name: crow-sh
-  alias: crow
-  version: ">=1.0.0-0"
-  repository: https://charts.codacy.com/unstable
-  git: git@github.com:codacy-sh/crow-sh.git
-  condition: crow.create
-
 - name: codacy-spa-sh
   alias: codacy-spa
   version: ">=1.0.0-0"

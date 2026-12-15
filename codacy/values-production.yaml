@@ -8,8 +8,6 @@ global:
     # The license and its public key, both from Codacy. Without a valid license no analysis runs
     license: <--- the license file as base64 --->
     licensePublicKey: <--- the license public key --->
-    crow:
-      url: <--- http://codacy.example.com/monitoring ---> # Only used with crow.create: true. Crow is off by default (see crow in values.yaml)
   play:
     cryptoSecret: <--- generated-secret ---> # Generate one with `openssl rand -base64 128 | tr -dc 'a-zA-Z0-9'`
   akka:
@@ -108,15 +106,6 @@ global:
     postgresqlPassword: <--- coverage-db-password --->
     service:
       port: <--- coverage-db-port --->
-  crowdb:
-    create: false
-    host: <--- codacy-db-host --->
-    postgresqlUsername: <--- codacy-db-username --->
-    postgresqlDatabase: crow # Only with crow.create: true, which is off by default. Then you need to create the DB manually
-    postgresqlPassword: <--- codacy-db-password --->
-    service:
-      port: <--- codacy-db-port --->
-    fullnameOverride: codacy-crowdb
 
   # github:
   #   enabled: "false"
@@ -278,22 +267,6 @@ worker-manager:
     requests:
       cpu: 100m
       memory: 768Mi # measured 509Mi
-
-# Crow is off by default (see crow in values.yaml): these settings apply only with crow.create: true
-crow:
-  replicaCount: 1
-  resources:
-    limits:
-      cpu: 1
-      memory: 2Gi
-    requests:
-      cpu: 50m
-      memory: 384Mi # measured 375Mi
-  fullnameOverride: codacy-crow
-  config:
-    play:
-      http:
-        context: "/monitoring"
 
 codacy-spa:
   replicaCount: 2

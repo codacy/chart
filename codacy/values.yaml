@@ -247,15 +247,6 @@ global:
   coveragedb:
     host: codacy-postgres-coverage
 
-  crowdb:
-    create: false
-    host: codacy-postgres
-    postgresqlUsername: codacy
-    postgresqlDatabase: crow
-    postgresqlPassword: codacy
-    service:
-      port: 5432
-
   features:
     #If you use git submodules to share configuration files for the tools you will need to enable this feature so codacy can detect these files on the submodules
     cloneSubmodules: false
@@ -315,7 +306,7 @@ codacy-ingress:
         repositoryApiTokens: { enabled: "true", path: "/(gh|ghe|bb|bbe|gl|gle|ghs_codacy|ghs_autodesk)/[^/]+/[^/]+/settings/api-tokens/?$" }
         aiRisk: { enabled: "true", path: "/ai-risk" }
         settingsPeople: { enabled: "true", path: "/settings/people" }
-    # No /monitoring route: crow is off by default (see crow below for the route that brings it back)
+    # No /monitoring route: crow, 17.x's monitoring page, is retired. The Codacy / Analysis Grafana dashboard replaces it
 
 ## If you set this to be enabled: true, you must clean up the fluentd job yourself
 # 17.x log collection keys, kept so existing values files keep working: they now drive the Fluent Bit capture below
@@ -331,7 +322,7 @@ fluentdoperator:
 #   kubectl -n <namespace> create job --from=cronjob/codacy-support-bundle bundle-1
 remote-provider-service:
   extraEnvFrom: [{ configMapRef: { name: codacy-remote-provider-service-settings } }, { secretRef: { name: codacy-remote-provider-service-settings } }]
-  # Requests only, as for crow
+  # Requests only, as for ragnaros
   resources:
     requests: { cpu: 100m, memory: 384Mi }
 
@@ -345,7 +336,7 @@ codacy-tools:
 
 codacy-spa:
   extraEnvFrom: [{ configMapRef: { name: codacy-spa-settings } }, { secretRef: { name: codacy-spa-settings } }]
-  # Requests only, as for crow
+  # Requests only, as for ragnaros
   resources:
     requests: { cpu: 10m, memory: 32Mi }
 
@@ -477,30 +468,14 @@ logging:
     # How long a bundle job's pod waits for kubectl cp
     keepSeconds: 900
 
-# Crow, the earlier built-in monitoring page at /monitoring, is off: the Codacy / Analysis Grafana dashboard replaces it
-# (see the monitoring page of the Self-hosted docs). When it's off, templates/upgrade/crow-queue.yaml deletes crow's
-# RabbitMQ queue, which otherwise keeps every analysis event once crow is gone. To keep crow for now, set create: true,
-# create its database (global.crowdb), and route /monitoring to it:
-#   codacy-ingress:
-#     ingress:
-#       extraPaths:
-#         - path: /monitoring
-#           pathType: ImplementationSpecific
-#           backend: { service: { name: codacy-crow, port: { name: http } } }
-crow:
-  create: false
-  # Requests keep a workload out of BestEffort, the lowest CPU priority, which starves it on a busy node. No limits
-  # here: the JVM keeps sizing its heap as before (values-size-small.yaml sets limits for small installs)
-  resources:
-    requests: { cpu: 50m, memory: 384Mi }
-
 # Database migrations (Play evolutions) of the central databases. 17.x's enterprise.conf no longer exists: with it
 # ragnaros loads no configuration and applies nothing, so a fresh install would have no schema
 ragnaros:
   config:
     play:
       configFile: production.conf
-  # Requests only, as for crow
+  # Requests keep a workload out of BestEffort, the lowest CPU priority, which starves it on a busy node. No limits
+  # here: the JVM keeps sizing its heap as before (values-size-small.yaml sets limits for small installs)
   resources:
     requests: { cpu: 50m, memory: 256Mi }
 
@@ -759,7 +734,7 @@ worker-manager:
     play:
       logFile: logback.xml
     cloudAmqp: {} # This should be configured through global.rabbitmq.rabbitUsername and global.rabbitmq.rabbitPassword respectively
-  # Requests only, as for crow
+  # Requests only, as for ragnaros
   resources:
     requests: { cpu: 100m, memory: 256Mi }
 

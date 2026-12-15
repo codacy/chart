@@ -73,7 +73,6 @@ Global parameters apply to all sub-charts and make it easier to configure resour
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | `global.codacy.url`                                              | Hostname to your Codacy installation                                                                         | `nil`                                        |
 | `global.codacy.backendUrl`                                       | Hostname to your Codacy installation                                                                         | `nil`                                        |
-| `global.codacy.crow.url`                                         | Hostname to Crow within your Codacy installation                                                             | `nil`                                        |
 | `global.play.cryptoSecret`                                       | Secrets used internally for encryption. Generate one with \`openssl rand -base64 128 \| tr -dc 'a-zA-Z0-9'\` | `nil`                                        |
 | `global.akka.sessionSecret`                                      | Secrets used internally for encryption. Generate one with \`openssl rand -base64 128 \| tr -dc 'a-zA-Z0-9'\` | `nil`                                        |
 | `global.filestore.contentsSecret`                                | Secrets used internally for encryption. Generate one with \`openssl rand -base64 128 \| tr -dc 'a-zA-Z0-9'\` | `nil`                                        |
@@ -113,11 +112,6 @@ Global parameters apply to all sub-charts and make it easier to configure resour
 | `global.jobsdb.postgresqlPassword`                               | Hostname of the Postgresql server                                                                            | `nil`                                        |
 | `global.jobsdb.host`                                             | Hostname of the Postgresql server                                                                            | `nil`                                        |
 | `global.jobsdb.service.port`                                     | Port of the Postgresql server                                                                                | `5432`                                       |
-| `global.crowdb.postgresqlUsername`                               | Username of the Postgresql server                                                                            | `codacy`                                     |
-| `global.crowdb.postgresqlDatabase`                               | Database name of the Postgresql server                                                                       | `crow`                                       |
-| `global.crowdb.postgresqlPassword`                               | Hostname of the Postgresql server                                                                            | `nil`                                        |
-| `global.crowdb.host`                                             | Hostname of the Postgresql server                                                                            | `nil`                                        |
-| `global.crowdb.service.port`                                     | Port of the Postgresql server                                                                                | `5432`                                       |
 | `global.github.enabled`                                          | Enable GitHub                                                                                                | `nil`                                        |
 | `global.github.login`                                            | Show login for GitHub                                                                                        | `nil`                                        |
 | `global.github.app.name`                                         | The name of the GitHub app to integrate with. Only required if you use the GitHub integration.               | `nil`                                        |
@@ -172,9 +166,6 @@ Global parameters apply to all sub-charts and make it easier to configure resour
 | `global.listenerdb.postgresqlPassword`                           | Hostname of the Postgresql server                                                                            | `PLEASE_CHANGE_ME`                           |
 | `global.listenerdb.host`                                         | Hostname of the Postgresql server                                                                            | `codacy-listenerdb.codacy.svc.cluster.local` |
 | `global.listenerdb.service.port`                                 | Port of the Postgresql server                                                                                | `5432`                                       |
-| `global.crow.passwordAuth.enable`                                | Enable password authentication on crow                                                                       | `true`                                       |
-| `global.crow.passwordAuth.username`                              | Crow login username                                                                                          | `codacy`                                     |
-| `global.crow.passwordAuth.password`                              | Crow login password                                                                                          | `PLEASE_CHANGE_ME`                           |
 | `global.metrics.serviceMonitor.enabled`                          | Enable instantiation of ServiceMonitors for prometheus metric scraping                                       | `false`                                      |
 | `global.metrics.grafana.enabled`                                 | Enable grafana metrics.                                                                                      | `false`                                      |
 
@@ -217,9 +208,6 @@ The following parameters are specific to each Codacy component.
 | `codacy-api.service.type`                               | Service type                                                               | `ClusterIP`      |
 | `codacy-api.service.annotations`                        | Annotations to be added to the service                                     | `{}`             |
 | `codacy-api.metrics.serviceMonitor.enabled`             | Create the ServiceMonitor resource type to be read by prometheus operator. | `false`          |
-| `crow.replicaCount`                                     | Number of replicas                                                         | `1`              |
-| `crow.image.repository`                                 | Image repository                                                           | from dependency  |
-| `crow.image.tag`                                        | Image tag                                                                  | from dependency  |
 | `codacy-spa.replicaCount`                               | Number of replicas                                                         | `1`              |
 | `codacy-spa.image.repository`                           | Image repository                                                           | from dependency  |
 | `codacy-spa.image.tag`                                  | Image tag                                                                  | from dependency  |

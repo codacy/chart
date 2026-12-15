@@ -5,10 +5,9 @@ dependencies:
   condition: global.minio.create
   alias: rustfs
 
-# vNext: the -sh components merged on 2026-11-28 are pinned to their exact incubator versions, so this branch
-# installs what the forks' master pipelines published. The release promotes these versions to stable (never earlier:
-# 17.x takes >=1.0.0 from stable) and moves these entries back to the stable repository. crow-sh and the other new
-# services aren't published from a vNext pipeline yet and keep the stable entry.
+# vNext: every -sh component is pinned to an exact incubator version, the one that ran on dev, so a release ships what
+# was tested. The release packages copies of these charts inside the umbrella, and only the umbrella is promoted to
+# stable (RELEASE.md). Never promote these components: 17.x takes its components from stable with >=1.0.0.
 - name: codacy-ingress-sh
   alias: codacy-ingress
   version: "0.4.3"
@@ -107,13 +106,6 @@ dependencies:
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/worker-manager-sh.git
   condition: worker-manager.create
-
-- name: crow-sh
-  alias: crow
-  version: ">=1.0.0"
-  repository: https://charts.codacy.com/stable
-  git: git@github.com:codacy-sh/crow-sh.git
-  condition: crow.create
 
 - name: codacy-spa-sh
   alias: codacy-spa

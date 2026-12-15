@@ -45,12 +45,6 @@ worker-manager:
       limits:
         memory: "2Gi"
 
-crow:
-  resources:
-    limits:
-      cpu: 0.5
-      memory: 750Mi
-
 rabbitmq-ha:
   replicaCount: 1
   resources:
