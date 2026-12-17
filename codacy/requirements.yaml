@@ -102,7 +102,7 @@ dependencies:
 
 - name: worker-manager-sh
   alias: worker-manager
-  version: "3.2.0"
+  version: "3.3.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/worker-manager-sh.git
   condition: worker-manager.create
