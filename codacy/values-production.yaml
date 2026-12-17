@@ -20,9 +20,12 @@ global:
   workerManager:
     workers:
       config:
-        # Analyses at once. One organization uses at most a third of them (at least one) in each pool, generic and
-        # dedicated; each analysis reserves about 5 vCPUs and 13 GiB (a worker and up to 4 tools)
+        # Analyses at once, and nightly SCA scans at once. Self-hosted analyses use the generic pool (dedicated is kept
+        # equal, for plans with a dedicated server). A sizing profile (values-size-small.yaml, -medium.yaml or
+        # -large.yaml) sets these for your team's size; see the requirements docs
+        genericMax: 2
         dedicatedMax: 2
+        scaMax: 2
         inactivityTimeout: 20
         analysis:
           maxFileSizeBytes: 150000
@@ -37,8 +40,8 @@ global:
           requests:
             cpu: 0.5
             memory: "1Gi"
-        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), 1 vCPU and 3 GiB for most
-        # tools and up to 6 GiB for the largest (measured on dev, Dec 2026)
+        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), from 0.05 GiB to
+        # 6 GiB of memory per tool (Dec 2026)
         pluginResources:
           limits:
             cpu: 1
@@ -259,7 +262,7 @@ codacy-tools:
       memory: 512Mi # measured 395Mi
 
 worker-manager:
-  replicaCount: 2
+  # Always one replica (its chart fixes it)
   resources:
     limits:
       cpu: 500m

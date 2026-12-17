@@ -1,0 +1,36 @@
+# Sizing profile "large": more than 500 developers, 1,000 repositories or more.
+# About 210 vCPUs and 500 GiB reserved at 1,000 developers: nodes that scale up and down, and a PostgreSQL connection
+# pooler.
+# Only sizes live here (replicas and worker pools); requests and limits come from values-production.yaml. Stack it
+# after your settings file:
+#   helm upgrade --install codacy codacy/codacy -f values-production.yaml -f values-size-large.yaml
+# How these numbers grow with your team, and what to watch, is in the chart's requirements docs ("Scale as you grow").
+
+global:
+  workerManager:
+    workers:
+      config:
+        # Analyses at once: developers / 25, at least 2. 20 suits 500 developers: add 4 for every 100 more (40 for
+        # 1,000).
+        # Each one reserves about 5 vCPUs and 12 GiB while its tools run (3 vCPUs and 6 GiB for Python, Go or Java
+        # only), and up to 26 PostgreSQL connections. Self-hosted analyses use the generic pool; dedicated is kept equal
+        genericMax: 20
+        dedicatedMax: 20
+        # Nightly SCA scans at once: repositories / 120, at least 2, so about 3 minutes each fit in a 6-hour night. 16
+        # suits about 2,000 repositories.
+        # Each one reserves about 1.2 vCPUs and 1.8 GiB, on the same nodes as the day's analyses
+        scaMax: 16
+
+# The services people use (UI, API, results); worker-manager always runs one replica
+codacy-api:
+  replicaCount: 3
+codacy-spa:
+  replicaCount: 3
+portal:
+  replicaCount: 3
+remote-provider-service:
+  replicaCount: 3
+engine:
+  replicaCount: 3
+codacy-tools:
+  replicaCount: 3

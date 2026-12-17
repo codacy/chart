@@ -203,6 +203,9 @@ PLAY_CRYPTO_SECRET: {{ .Values.global.play.cryptoSecret | quote }}
 {{- define "codacy.settings.workerManager.config" -}}
 CONFIG_FORCE_codacy_worker_extraEnv: {{ printf "CONFIG_FORCE_aws_s3_useLocalMinio=true;CONFIG_FORCE_aws_s3_endpoint=%s;AWS_REGION=%s;CONFIG_FORCE_op__rabbit_connection_port=%v;CONFIG_FORCE_op__rabbit_connection_ssl=%v;CONFIG_FORCE_kamon_enabled=false;CONFIG_FORCE_segment_enabled=false" (include "codacy.logs.s3Endpoint" .) .Values.logging.s3.region .Values.global.rabbitmq.port .Values.global.rabbitmq.ssl | quote }}
 CONFIG_FORCE_codacy_workers_startTimeoutMinutes: "5"
+# Each pool's share for one organization and one repository: pool / organization, then that / repository (SH-80)
+CONFIG_FORCE_codacy_workers_share_organization: {{ .Values.componentSettings.workerShare.organization | quote }}
+CONFIG_FORCE_codacy_workers_share_repository: {{ .Values.componentSettings.workerShare.repository | quote }}
 # Required, no defaults: worker pods older than the lifespan are deleted whatever their state (so it must exceed the
 # longest analysis); a pod not in the database is removed after the unmanaged timeout (worker boot is about 3 minutes)
 CONFIG_FORCE_codacy_workers_podLifespanMinutes: {{ .Values.componentSettings.workerPodLifespanMinutes | quote }}

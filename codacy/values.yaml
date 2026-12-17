@@ -109,10 +109,16 @@ global:
         imageVersion: sh-2.1.1
         javaOpts: '-XX:MinRAMPercentage=50.0 -XX:MaxRAMPercentage=90.0'
         inactivityTimeout: 30
+        # Analyses at once (self-hosted analyses use the generic pool; dedicated is for plans with a dedicated server) and
+        # nightly SCA scans at once. The sizing profiles (values-size-*.yaml) set them; without one, worker-manager's own
+        # defaults are cloud's (125 SCA scans at once), which start every repository's scan at the same minute (SH-25)
+        genericMax: 2
+        dedicatedMax: 2
+        scaMax: 2
         # Each analysis tool's container. Byte counts are strings: Helm renders large YAML numbers as floats (1e+09),
         # which worker-manager can't read.
-        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), 1 vCPU and 3 GiB for most
-        # tools and up to 6 GiB for the largest (measured on dev, Dec 2026)
+        # Only a fallback: each analysis tool's pod size comes from the tools catalog (codacy-tools), from 0.05 GiB to
+        # 6 GiB of memory per tool (Dec 2026)
         pluginResources:
           requests: { cpu: 0.5, memory: "1000000000" }
           limits: { cpu: 1, memory: "3000000000" }
@@ -352,6 +358,12 @@ componentSettings:
   dbPool:
     maximumPoolSize: 10
     minimumIdle: 1
+  # How much of each worker pool one organization, then one of its repositories, may use (SH-80). Cloud gives each a third,
+  # which leaves an install with one organization one analysis at a time: here one organization may use the whole pool
+  # (global.workerManager.workers.config.genericMax), and one repository half of it
+  workerShare:
+    organization: 1
+    repository: 2
   # Analysis workers' work volume, which the tool pods mount:
   #  nfs:   an NFS sidecar in the worker pod, as in Codacy's cloud and 17.x. Any number of nodes; needs privileged pods,
   #         an NFS client on the nodes and permission for the worker to create PersistentVolumes
@@ -484,7 +496,7 @@ ragnaros:
     play:
       configFile: production.conf
   # Requests keep a workload out of BestEffort, the lowest CPU priority, which starves it on a busy node. No limits
-  # here: the JVM keeps sizing its heap as before (values-size-small.yaml sets limits for small installs)
+  # here: the JVM keeps sizing its heap as before (values-size-evaluation.yaml sets limits for trial installs)
   resources:
     requests: { cpu: 50m, memory: 256Mi }
 
