@@ -392,6 +392,10 @@ upgrade:
   # upgrade from 17.x does the work, locking each table while it's rewritten, so that upgrade takes longer on large
   # installs. false skips it
   bigintIds: true
+  # Restarts the components whose settings changed (templates/components/settings-restart.yaml): their pods read
+  # their settings only when they start, so a changed value, such as a Git provider's settings or telemetry.enabled,
+  # would otherwise apply only at the next restart. Runs after every install, upgrade and rollback. false skips it
+  restartOnSettingsChange: true
   postgresImage: postgres:16.6-alpine
   # Upgrading from 17.x's broker (RabbitMQ 3.8), whose queues don't carry over to the new one: how long the services get
   # to empty the queues they read before the upgrade goes on (templates/upgrade/rabbitmq-drain.yaml). 0 skips the wait

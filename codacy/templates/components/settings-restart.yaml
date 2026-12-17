@@ -1,0 +1,113 @@
+{{- if .Values.upgrade.restartOnSettingsChange }}
+{{- /* Restarts the components whose settings changed (files/settings-restart/restart.py). Their pods read the
+       codacy-<component>-settings objects (settings.yaml) only when they start, and Helm restarts a pod only when its
+       own chart changes, so without this a changed value, such as a Git provider's settings or telemetry.enabled,
+       would apply only at the next restart. Hashes only leave this template: never the settings themselves. */ -}}
+{{- $hooks := "post-install,post-upgrade,post-rollback" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: codacy-settings-restart
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": {{ $hooks }}
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: codacy-settings-restart
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": {{ $hooks }}
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["codacy-settings-applied"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: codacy-settings-restart
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": {{ $hooks }}
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: codacy-settings-restart
+subjects:
+  - kind: ServiceAccount
+    name: codacy-settings-restart
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codacy-settings-restart
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": {{ $hooks }}
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+data:
+  restart.py: |
+    {{- .Files.Get "files/settings-restart/restart.py" | nindent 4 }}
+  # <component>=<sha256 of its settings>, one per line
+  hashes: |
+    {{- range $component, $settings := include "codacy.settings.components" . | fromJson }}
+    {{ $component }}={{ toJson $settings | sha256sum }}
+    {{- end }}
+---
+# Its log says which components' settings changed and what it restarted:
+#   kubectl -n {{ .Release.Namespace }} logs job/codacy-settings-restart
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: codacy-settings-restart
+  labels:
+    {{- include "codacy.labels" . | indent 4 }}
+  annotations:
+    "helm.sh/hook": {{ $hooks }}
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app: codacy-settings-restart, codacy.com/log-category: infrastructure }
+    spec:
+      restartPolicy: Never
+      serviceAccountName: codacy-settings-restart
+      {{- include "codacy.logs.restrictedPod" . | nindent 6 }}
+      {{- include "codacy.logs.imagePullSecrets" . | indent 6 }}
+      containers:
+        - name: restart
+          # Any image with Python 3 works; this one is already on customers' lists of images to mirror
+          image: {{ include "codacy.logs.supportBundleImage" . | quote }}
+          command: ["python3", "/config/restart.py", "/config/hashes"]
+          {{- include "codacy.logs.restrictedContainer" . | nindent 10 }}
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
+      volumes:
+        - name: config
+          configMap: { name: codacy-settings-restart }
+{{- end }}

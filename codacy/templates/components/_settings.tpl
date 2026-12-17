@@ -316,3 +316,55 @@ CONFIG_FORCE_codacy_listener_service_db_analysis_psql_db_properties_password: {{
 CONFIG_FORCE_codacy_listener_service_db_jobs_psql_db_properties_password: {{ .Values.global.jobsdb.postgresqlPassword | quote }}
 CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_password: {{ (include "codacy.listenerDb" . | fromYaml).postgresqlPassword | quote }}
 {{- end -}}
+
+{{- /* Every component's settings, {"<component>": {"config": {...}, "secrets": {...}}}, as JSON with string values:
+       settings.yaml renders them, and settings-restart.yaml restarts what loads them when they change. Groups come from
+       the parts below; componentSettings.<component>.config/secrets add or override, and may reference other values
+       ({{ .Values.global... }}) */ -}}
+{{- define "codacy.settings.components" -}}
+{{- $groups := dict
+  "website"                 (dict "config" (list "s3" "rabbit" "dbPoolsNoJobs" "providers" "license" "website" "websiteServices") "secrets" (list "s3" "rabbit" "dbPasswords" "play" "providers" "license" "website"))
+  "engine"                  (dict "config" (list "s3" "rabbit" "dbPools" "engineServices") "secrets" (list "s3" "rabbit" "dbPasswords" "play" "engine"))
+  "worker-manager"          (dict "config" (list "license" "workerManager" "workerManagerServices") "secrets" (list "s3" "rabbit" "play" "license" "workerManager"))
+  "remote-provider-service" (dict "config" (list "providers") "secrets" (list "providers"))
+  "portal"                  (dict "config" (list "dbPoolsNoJobs" "providers" "portal" "portalServices") "secrets" (list "rabbit" "dbPasswordsNoJobs" "play" "providers" "portal"))
+  "tools"                   (dict "config" (list "codacyTools") "secrets" (list "codacyTools"))
+  "spa"                     (dict "config" (list "spa") "secrets" (list))
+  "listener"                (dict "config" (list "rabbit" "listener" "listenerServices") "secrets" (list "rabbit" "play" "listener"))
+  "seat-service"            (dict "config" (list "seatService") "secrets" (list "seatService"))
+  "analysis-scheduler"      (dict "config" (list "analysisScheduler") "secrets" (list "analysisScheduler"))
+  "coverage-service"        (dict "config" (list "coverageService") "secrets" (list "s3" "coverageService"))
+  "metrics-aggregation-service" (dict "config" (list "metricsAggregation") "secrets" (list "s3" "metricsAggregation"))
+  "srm-service"             (dict "config" (list "srmService") "secrets" (list "s3" "srmService"))
+  "ai-inventory-service"    (dict "config" (list "aiInventory") "secrets" (list "s3" "aiInventory"))
+  "outbound-hooks-service"  (dict "config" (list "outboundHooks") "secrets" (list "outboundHooks"))
+  "active-analysis-manager" (dict "config" (list "license" "activeAnalysisManager") "secrets" (list "s3" "license" "activeAnalysisManager"))
+}}
+{{- /* the vNext services' values keys: their settings exist only while they're installed */ -}}
+{{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" "active-analysis-manager" }}
+{{- $all := dict }}
+{{- range $component, $parts := $groups }}
+{{- if or (not (has $component $optional)) (include "codacy.service.on" (dict "root" $ "name" $component)) }}
+{{- $overrides := index $.Values.componentSettings $component | default dict }}
+{{- $config := dict }}
+{{- range $part := $parts.config }}
+{{- $config = mergeOverwrite $config (include (printf "codacy.settings.%s.config" $part) $ | fromYaml | default dict) }}
+{{- end }}
+{{- range $k, $v := ($overrides.config | default dict) }}
+{{- $_ := set $config $k (tpl (toString $v) $) }}
+{{- end }}
+{{- $secrets := dict }}
+{{- range $part := $parts.secrets }}
+{{- $secrets = mergeOverwrite $secrets (include (printf "codacy.settings.%s.secrets" $part) $ | fromYaml | default dict) }}
+{{- end }}
+{{- range $k, $v := ($overrides.secrets | default dict) }}
+{{- $_ := set $secrets $k (tpl (toString $v) $) }}
+{{- end }}
+{{- $strings := dict "config" (dict) "secrets" (dict) }}
+{{- range $k, $v := $config }}{{ $_ := set $strings.config $k (toString $v) }}{{ end }}
+{{- range $k, $v := $secrets }}{{ $_ := set $strings.secrets $k (toString $v) }}{{ end }}
+{{- $_ := set $all $component $strings }}
+{{- end }}
+{{- end }}
+{{- toJson $all }}
+{{- end -}}
