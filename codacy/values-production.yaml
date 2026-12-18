@@ -20,12 +20,9 @@ global:
   workerManager:
     workers:
       config:
-        # Analyses at once, and nightly SCA scans at once. Self-hosted analyses use the generic pool (dedicated is kept
-        # equal, for plans with a dedicated server). A sizing profile (values-size-small.yaml, -medium.yaml or
-        # -large.yaml) sets these for your team's size; see the requirements docs
-        genericMax: 2
-        dedicatedMax: 2
-        scaMax: 2
+        # Analyses at once and nightly SCA scans at once (genericMax, dedicatedMax and scaMax) come from the sizing profile
+        # you add after this file (values-size-small.yaml, -medium.yaml or -large.yaml), which would override them here.
+        # To change them, edit a copy of the profile; see "Scale as you grow" in the requirements docs
         inactivityTimeout: 20
         analysis:
           maxFileSizeBytes: 150000
