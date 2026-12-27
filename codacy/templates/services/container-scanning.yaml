@@ -1,4 +1,7 @@
 {{- /* Container scanning: what active-analysis-manager needs besides its own chart */ -}}
+{{- if and ((index .Values "active-analysis-manager").dast).enabled (not (include "codacy.service.on" (dict "root" . "name" "active-analysis-manager"))) }}
+{{- fail "active-analysis-manager.dast.enabled is true, but active-analysis-manager.create is false: DAST runs in active-analysis-manager" }}
+{{- end }}
 {{- if include "codacy.service.on" (dict "root" . "name" "active-analysis-manager") }}
 {{- range $needed := list "analysis-scheduler" "srm-service" }}
 {{- if not (include "codacy.service.on" (dict "root" $ "name" $needed)) }}
@@ -9,9 +12,10 @@
 {{- fail "active-analysis-manager.create is true, but the nightly container scanning trigger is still suspended: also set analysis-scheduler.suspendedCronJobs: []" }}
 {{- end }}
 {{- if .Values.global.minio.create }}
-# srm-service's internet-access-only NetworkPolicy keeps the container scan jobs away from private addresses, and the
-# bundled object store has one. NetworkPolicies add up, so this one lets those jobs reach it, to download the SBOM and
-# upload the report. With your own object store on a private address, allow it the same way.
+# srm-service's internet-access-only NetworkPolicy keeps the container scan jobs (and the DAST jobs, with
+# dast.internetAccessOnly: true) away from private addresses, and the bundled object store has one. NetworkPolicies add
+# up, so this one lets those jobs reach it, to download their inputs and upload their reports. With your own object store
+# on a private address, allow it the same way.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

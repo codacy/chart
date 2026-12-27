@@ -771,6 +771,7 @@ storage:
     repositoryIssuesSnapshot: repository-issues-snapshot-bucket
     pullRequestIssuesSnapshot: pull-request-issues-snapshot-bucket
     srmDastReports: srm-dast-reports
+    activeAnalysisInputs: active-analysis-inputs
     srmPentest: srm-pentest
     sbom: sbom-bucket
     sbomTemp: sbom-temp
@@ -877,3 +878,15 @@ active-analysis-manager:
   create: false
   fullnameOverride: codacy-active-analysis-manager
   extraEnvFrom: [{ configMapRef: { name: codacy-active-analysis-manager-settings } }, { secretRef: { name: codacy-active-analysis-manager-settings } }]
+  # DAST (Security > App scanning): ZAP scans of the web apps and APIs that organizations add as targets. Off by default.
+  # It needs create: true above, and organizations get it when the license includes DAST. Each scan is a job that pulls
+  # codacy/codacy-zap from Docker Hub with the docker-credentials Secret and requests 0.5 vCPU and 2 GB (up to 1 vCPU)
+  dast:
+    enabled: false
+    # false (the default) lets the scans reach whatever the cluster reaches, such as apps on your internal network. true
+    # limits them to public internet addresses, as on Codacy Cloud
+    internetAccessOnly: false
+    # Encrypts the targets' passwords and API headers: base64 of 32 random bytes, for example from `openssl rand -base64
+    # 32`. Empty derives a key from global.play.cryptoSecret. Changing this key, or cryptoSecret while this is empty,
+    # makes the stored credentials unreadable, and every target's credentials must then be entered again
+    encryptionKey: ""

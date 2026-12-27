@@ -159,10 +159,31 @@ CONFIG_FORCE_s3_client_endpoint: {{ include "codacy.logs.s3Endpoint" . | quote }
 CONFIG_FORCE_s3_client_force__path__style: "true"
 CONFIG_FORCE_active__analysis__executor_container__scan_s3__bucket_inputs_name: {{ .Values.storage.buckets.imageSbom | quote }}
 CONFIG_FORCE_active__analysis__executor_container__scan_s3__bucket_results_name: {{ .Values.storage.buckets.containerScanResults | quote }}
+{{- /* DAST: the ZAP jobs read their configuration from the inputs bucket and write their reports where srm-service reads them */}}
+CONFIG_FORCE_active__analysis__executor_s3__bucket_inputs_name: {{ .Values.storage.buckets.activeAnalysisInputs | quote }}
+CONFIG_FORCE_active__analysis__executor_s3__bucket_results_name: {{ .Values.storage.buckets.srmDastReports | quote }}
 {{- end -}}
 {{- define "codacy.settings.activeAnalysisManager.secrets" -}}
 CONFIG_FORCE_aam_db_password: {{ (include "codacy.db" (dict "root" . "key" "activeanalysisdb" "database" "activeanalysisdb") | fromYaml).postgresqlPassword | quote }}
 CONFIG_FORCE_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+{{- if include "codacy.dast.on" . }}
+DAST_ENCRYPTION_KEY: {{ include "codacy.dast.encryptionKey" . | quote }}
+{{- end }}
+{{- end -}}
+
+{{/* ---- DAST: on when active-analysis-manager runs with dast.enabled. The website encrypts the targets' credentials and
+     active-analysis-manager decrypts them for the ZAP jobs, both with this AES key (base64 of 32 bytes): dast.encryptionKey,
+     or one derived from global.play.cryptoSecret, which installs already set and must keep across upgrades ---- */}}
+{{- define "codacy.dast.on" -}}
+{{- if and (include "codacy.service.on" (dict "root" . "name" "active-analysis-manager")) ((index .Values "active-analysis-manager").dast).enabled }}true{{ end -}}
+{{- end -}}
+{{- define "codacy.dast.encryptionKey" -}}
+{{- with ((index .Values "active-analysis-manager").dast).encryptionKey }}
+{{- if ne (len (b64dec .)) 32 }}{{ fail "active-analysis-manager.dast.encryptionKey must be the base64 of 32 bytes, for example from `openssl rand -base64 32`" }}{{ end }}
+{{- . -}}
+{{- else }}
+{{- printf "%s:dast" $.Values.global.play.cryptoSecret | sha256sum | trunc 32 | b64enc -}}
+{{- end }}
 {{- end -}}
 
 {{/* ---- how the existing services reach the new ones, and the buckets they share ---- */}}
@@ -171,6 +192,10 @@ CONFIG_FORCE_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitmqPassword | qu
 CONFIG_FORCE_{{ $key }}_service_url: {{ include "codacy.service.host" (dict "root" $ "name" $name) | quote }}
 CONFIG_FORCE_{{ $key }}_service_port: "80"
 {{- end }}
+{{- /* The website calls active-analysis-manager for DAST only (auto-configuration stays off), so it reaches the service
+       while DAST is on and the stand-in's quick 501 otherwise */}}
+CONFIG_FORCE_aam_service_url: {{ if include "codacy.dast.on" . }}{{ (index .Values "active-analysis-manager").fullnameOverride | quote }}{{ else }}"codacy-unavailable-services"{{ end }}
+CONFIG_FORCE_aam_service_port: "80"
 CONFIG_FORCE_codacy_listener_url: "codacy-listener"
 AWS_S3_SRM_DAST_REPORTS_BUCKET_NAME: {{ .Values.storage.buckets.srmDastReports | quote }}
 AWS_S3_SRM_PENTEST_BUCKET_NAME: {{ .Values.storage.buckets.srmPentest | quote }}

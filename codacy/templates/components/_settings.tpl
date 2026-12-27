@@ -191,6 +191,10 @@ STRIPE_PUBLIC: "unused"
 {{- with .Values.global.email }}{{ if include "codacy.settings.enabled" .enabled }}{{ with (.smtp).password }}
 CONFIG_FORCE_codacy_email_smtp_password: {{ . | quote }}
 {{- end }}{{ end }}{{ end }}
+{{- /* Encrypts DAST targets' credentials with the key active-analysis-manager decrypts them with, instead of AWS KMS */}}
+{{- if include "codacy.dast.on" . }}
+DAST_ENCRYPTION_KEY: {{ include "codacy.dast.encryptionKey" . | quote }}
+{{- end }}
 {{- end -}}
 
 {{/* ---- engine ---- */}}
@@ -296,6 +300,8 @@ CODACY_SELF_HOSTED: "true"
 {{- if include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") }}{{ $unavailable = without $unavailable "webhooks" }}{{ end }}
 {{- /* Container scanning is there when its scanner (active-analysis-manager) runs */ -}}
 {{- if not (include "codacy.service.on" (dict "root" . "name" "active-analysis-manager")) }}{{ $unavailable = append $unavailable "containerScanning" | uniq }}{{ end }}
+{{- /* App scanning (DAST) follows its switch, so 17.x values files that list dast keep working */ -}}
+{{- if include "codacy.dast.on" . }}{{ $unavailable = without $unavailable "dast" }}{{ else }}{{ $unavailable = append $unavailable "dast" | uniq }}{{ end }}
 CODACY_UNAVAILABLE_FEATURES: {{ join "," $unavailable | quote }}
 {{- /* The Add endpoint dialog accepts http:// URLs only when the webhooks service does */}}
 CODACY_WEBHOOKS_ALLOW_HTTP: {{ eq (toString ((index .Values "outbound-hooks-service").network | default dict).allowHttp) "true" | toString | quote }}
