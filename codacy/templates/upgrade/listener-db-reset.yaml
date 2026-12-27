@@ -14,8 +14,8 @@ metadata:
     "helm.sh/hook-weight": "-10"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 type: Opaque
-stringData:
-  password: {{ $db.postgresqlPassword | quote }}
+data:
+  password: {{ $db.postgresqlPassword | toString | b64enc | quote }}
 ---
 apiVersion: batch/v1
 kind: Job

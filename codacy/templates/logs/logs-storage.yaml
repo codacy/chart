@@ -7,9 +7,9 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
 type: Opaque
-stringData:
-  access-key: {{ .Values.global.minio.accessKey | quote }}
-  secret-key: {{ .Values.global.minio.secretKey | quote }}
+data:
+  access-key: {{ .Values.global.minio.accessKey | toString | b64enc | quote }}
+  secret-key: {{ .Values.global.minio.secretKey | toString | b64enc | quote }}
 ---
 # Settings shared by Fluent Bit and the support-bundle jobs. Bundles started with kubectl use the filters below:
 #   kubectl -n {{ .Release.Namespace }} create job --from=cronjob/codacy-support-bundle bundle-1

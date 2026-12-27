@@ -19,9 +19,9 @@ metadata:
     "helm.sh/hook-weight": "-10"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 type: Opaque
-stringData:
-  username: {{ .Values.global.rabbitmq.rabbitmqUsername | quote }}
-  password: {{ .Values.global.rabbitmq.rabbitmqPassword | quote }}
+data:
+  username: {{ .Values.global.rabbitmq.rabbitmqUsername | toString | b64enc | quote }}
+  password: {{ .Values.global.rabbitmq.rabbitmqPassword | toString | b64enc | quote }}
 ---
 apiVersion: batch/v1
 kind: Job

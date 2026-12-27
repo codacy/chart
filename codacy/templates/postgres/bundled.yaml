@@ -67,8 +67,8 @@ metadata:
   labels:
     {{- include "codacy.labels" $root | indent 4 }}
 type: Opaque
-stringData:
-  password: {{ .password | quote }}
+data:
+  password: {{ .password | toString | b64enc | quote }}
 ---
 # Runs once, at the server's first start (an empty volume): the databases that point at it. Later upgrades create new
 # ones with the codacy-databases job

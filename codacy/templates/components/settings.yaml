@@ -20,8 +20,8 @@ metadata:
   labels:
     {{- include "codacy.labels" $ | indent 4 }}
 type: Opaque
-stringData:
+data:
   {{- range $k, $v := $settings.secrets }}
-  {{ $k }}: {{ toString $v | quote }}
+  {{ $k }}: {{ toString $v | b64enc | quote }}
   {{- end }}
 {{- end }}

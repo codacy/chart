@@ -11,8 +11,8 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
 type: Opaque
-stringData:
-  token: {{ include "codacy.usageReport.jobToken" . | quote }}
+data:
+  token: {{ include "codacy.usageReport.jobToken" . | toString | b64enc | quote }}
 ---
 # Sends the usage report (counts only; Admin > Usage shows exactly what) to Codacy once a week
 apiVersion: batch/v1

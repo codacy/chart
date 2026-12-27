@@ -12,9 +12,9 @@ metadata:
     "helm.sh/hook-weight": "-10"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 type: Opaque
-stringData:
-  access-key: {{ .Values.global.minio.accessKey | quote }}
-  secret-key: {{ .Values.global.minio.secretKey | quote }}
+data:
+  access-key: {{ .Values.global.minio.accessKey | toString | b64enc | quote }}
+  secret-key: {{ .Values.global.minio.secretKey | toString | b64enc | quote }}
 ---
 apiVersion: batch/v1
 kind: Job

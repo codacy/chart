@@ -40,9 +40,9 @@ metadata:
     "helm.sh/hook-weight": "-10"
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 type: Opaque
-stringData:
+data:
   {{- range $dbs }}
-  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | quote }}
+  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | b64enc | quote }}
   {{- end }}
 ---
 # Its log lists each column, what it found and how long each table took:

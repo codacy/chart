@@ -77,9 +77,9 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
 type: Opaque
-stringData:
+data:
   {{- range $dbs }}
-  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | quote }}
+  PW_{{ .name }}: {{ .db.postgresqlPassword | default "" | toString | b64enc | quote }}
   {{- end }}
 {{- if $cfg.objectStorage }}
 ---
@@ -90,9 +90,9 @@ metadata:
   labels:
     {{- include "codacy.labels" . | indent 4 }}
 type: Opaque
-stringData:
-  AWS_ACCESS_KEY_ID: {{ .Values.global.minio.accessKey | quote }}
-  AWS_SECRET_ACCESS_KEY: {{ .Values.global.minio.secretKey | quote }}
+data:
+  AWS_ACCESS_KEY_ID: {{ .Values.global.minio.accessKey | toString | b64enc | quote }}
+  AWS_SECRET_ACCESS_KEY: {{ .Values.global.minio.secretKey | toString | b64enc | quote }}
 {{- end }}
 ---
 # Every night: the repositories and organizations accounts no longer has (plan), their objects (objects), then their
