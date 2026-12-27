@@ -95,7 +95,7 @@ dependencies:
 
 - name: codacy-api-sh
   alias: codacy-api
-  version: "2.2.15"
+  version: "2.3.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-website-sh.git
   condition: codacy-api.create
@@ -109,7 +109,7 @@ dependencies:
 
 - name: codacy-spa-sh
   alias: codacy-spa
-  version: "1.8.0"
+  version: "1.9.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/codacy-spa-sh.git
   condition: codacy-spa.create
@@ -161,7 +161,7 @@ dependencies:
 # Container scanning (off by default: active-analysis-manager.create)
 - name: aam-service-sh
   alias: active-analysis-manager
-  version: "0.3.1"
+  version: "0.4.0"
   repository: https://charts.codacy.com/incubator
   git: git@github.com:codacy-sh/active-analysis-manager-sh.git
   condition: active-analysis-manager.create
