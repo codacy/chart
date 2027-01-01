@@ -144,6 +144,17 @@ CONFIG_FORCE_outboundhooks_rabbitmq_password: {{ .Values.global.rabbitmq.rabbitm
 CONFIG_FORCE_outboundhooks_secret__encryption__key: {{ .Values.global.play.cryptoSecret | sha256sum | trunc 32 | b64enc | quote }}
 {{- end -}}
 
+{{/* ---- audit-service (audit logs): its chart keeps the events in Postgres instead of Cloud's DynamoDB, and shows the
+     instance admins' events under their own email. RabbitMQ comes from global.rabbitmq, which its chart reads; the
+     service binds its "audit" exchange to amq.topic, where the website publishes, by itself ---- */}}
+{{- define "codacy.settings.auditService.config" -}}
+{{ include "codacy.settings.dbConfig" (dict "db" (include "codacy.db" (dict "root" . "key" "auditdb" "database" "audit") | fromYaml) "prefix" "CONFIG_FORCE_postgres" "nameKey" "database" "userKey" "user") }}
+CONFIG_FORCE_audit_ttl: {{ printf "%v days" (int ((index .Values "audit-service").retentionDays | default 365)) | quote }}
+{{- end -}}
+{{- define "codacy.settings.auditService.secrets" -}}
+CONFIG_FORCE_postgres_password: {{ (include "codacy.db" (dict "root" . "key" "auditdb" "database" "audit") | fromYaml).postgresqlPassword | quote }}
+{{- end -}}
+
 {{/* ---- active-analysis-manager (container scanning): the Trivy jobs it starts read the image SBOMs srm-service stores
      and write their reports to a bucket srm-service reads. RabbitMQ comes from global.rabbitmq, which its chart reads ---- */}}
 {{- define "codacy.settings.activeAnalysisManager.config" -}}
@@ -188,7 +199,7 @@ DAST_ENCRYPTION_KEY: {{ include "codacy.dast.encryptionKey" . | quote }}
 
 {{/* ---- how the existing services reach the new ones, and the buckets they share ---- */}}
 {{- define "codacy.settings.websiteServices.config" -}}
-{{- range $name, $key := dict "seat-service" "seat" "coverage-service" "coverage" "metrics-aggregation-service" "metrics_aggregation" "srm-service" "srm" "ai-inventory-service" "aiinventory" "outbound-hooks-service" "outbound_hooks" }}
+{{- range $name, $key := dict "seat-service" "seat" "coverage-service" "coverage" "metrics-aggregation-service" "metrics_aggregation" "srm-service" "srm" "ai-inventory-service" "aiinventory" "outbound-hooks-service" "outbound_hooks" "audit-service" "audit" }}
 CONFIG_FORCE_{{ $key }}_service_url: {{ include "codacy.service.host" (dict "root" $ "name" $name) | quote }}
 CONFIG_FORCE_{{ $key }}_service_port: "80"
 {{- end }}

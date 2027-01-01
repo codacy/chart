@@ -140,6 +140,9 @@ CONFIG_FORCE_codacy_selfHosted_adminEmails: {{ join "," . | quote }}
 {{- end }}
 {{- /* Every organization gets webhooks while their service runs, instead of an admin enabling each one */}}
 CONFIG_FORCE_codacy_selfHosted_webhooksForEveryOrganization: {{ include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") | empty | not | toString | quote }}
+{{- /* With audit-service left out the website records nothing, even with the license's audit-logs feature: nothing
+       would read the events */}}
+CONFIG_FORCE_codacy_selfHosted_auditLogsInstalled: {{ include "codacy.service.on" (dict "root" . "name" "audit-service") | empty | not | toString | quote }}
 CONFIG_FORCE_codacy_supportBundles_enabled: {{ .Values.logging.supportBundles.enabled | toString | quote }}
 CONFIG_FORCE_codacy_supportBundles_endpoint: {{ include "codacy.logs.s3Endpoint" . | quote }}
 CONFIG_FORCE_codacy_supportBundles_bucket: {{ .Values.logging.supportBundles.bucket | quote }}
@@ -298,6 +301,8 @@ CODACY_SELF_HOSTED: "true"
 {{- $unavailable := .Values.componentSettings.spaUnavailableFeatures }}
 {{- /* Webhooks become available when their service runs, so 17.x values files that list them keep working */ -}}
 {{- if include "codacy.service.on" (dict "root" . "name" "outbound-hooks-service") }}{{ $unavailable = without $unavailable "webhooks" }}{{ end }}
+{{- /* So do audit logs; the license then decides which organizations see them */ -}}
+{{- if include "codacy.service.on" (dict "root" . "name" "audit-service") }}{{ $unavailable = without $unavailable "auditLogs" }}{{ end }}
 {{- /* Container scanning is there when its scanner (active-analysis-manager) runs */ -}}
 {{- if not (include "codacy.service.on" (dict "root" . "name" "active-analysis-manager")) }}{{ $unavailable = append $unavailable "containerScanning" | uniq }}{{ end }}
 {{- /* App scanning (DAST) follows its switch, so 17.x values files that list dast keep working */ -}}
@@ -347,10 +352,11 @@ CONFIG_FORCE_codacy_listener_service_db_listener_psql_db_properties_password: {{
   "srm-service"             (dict "config" (list "srmService") "secrets" (list "s3" "srmService"))
   "ai-inventory-service"    (dict "config" (list "aiInventory") "secrets" (list "s3" "aiInventory"))
   "outbound-hooks-service"  (dict "config" (list "outboundHooks") "secrets" (list "outboundHooks"))
+  "audit-service"           (dict "config" (list "auditService") "secrets" (list "auditService"))
   "active-analysis-manager" (dict "config" (list "license" "activeAnalysisManager") "secrets" (list "s3" "license" "activeAnalysisManager"))
 }}
 {{- /* the vNext services' values keys: their settings exist only while they're installed */ -}}
-{{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" "active-analysis-manager" }}
+{{- $optional := list "seat-service" "analysis-scheduler" "coverage-service" "metrics-aggregation-service" "srm-service" "ai-inventory-service" "outbound-hooks-service" "audit-service" "active-analysis-manager" }}
 {{- $all := dict }}
 {{- range $component, $parts := $groups }}
 {{- if or (not (has $component $optional)) (include "codacy.service.on" (dict "root" $ "name" $component)) }}

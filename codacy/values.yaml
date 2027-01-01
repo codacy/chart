@@ -376,8 +376,9 @@ componentSettings:
     tag: sh-0.0.1
   # Worker pods older than this are deleted whatever their state: keep it above your longest analysis
   workerPodLifespanMinutes: 720
-  # SPA features whose services this chart doesn't run (Jira and Slack integrations, outbound webhooks, DAST, audit
-  # logs). The SPA doesn't call them and hides their pages; drop one from the list when you run its service yourself
+  # SPA features whose services may not run. The SPA doesn't call them and hides their pages. The chart takes webhooks,
+  # DAST and audit logs off the list by itself while their services run (outbound-hooks-service, active-analysis-manager
+  # with dast.enabled, audit-service); drop Jira or Slack from it when you run their services yourself
   spaUnavailableFeatures: [jira, slack, webhooks, dast, auditLogs]
 
 # Codacy's seccomp profile for the analysis tool pods, which the worker starts with the Localhost profile
@@ -847,6 +848,16 @@ outbound-hooks-service:
     allowPrivateNetworks: true
     # http:// receivers, besides https://
     allowHttp: false
+
+# Audit logs (organization Settings > Audit logs): who did what in each organization, from the Codacy app and API. The
+# license's "audit-logs" feature decides which organizations see the page and have their events recorded; without it
+# the page shows how to get it. Its database is audit on global.defaultdb's server (global.auditdb to place it elsewhere)
+audit-service:
+  create: true
+  fullnameOverride: codacy-audit-service
+  extraEnvFrom: [{ configMapRef: { name: codacy-audit-service-settings } }, { secretRef: { name: codacy-audit-service-settings } }]
+  # How long audit events are kept. Older ones are deleted every hour, and the Audit logs page shows the last year
+  retentionDays: 365
 # The organization overview's quality metrics
 metrics-aggregation-service:
   create: true

@@ -167,6 +167,7 @@ activeanalysisconfigdb dast_target                         batches     organizat
 aiinventory        inventory_items                         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
 aiinventory        inventory_resources                     batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
 outboundhooks      endpoint                                batches     organization_id = ANY(:organizations)
+audit              audit_event                             batches     org_id = ANY(:organizations)
 codacytoolsdb      pattern_feedback                        batches     organization_id = ANY(:organizations)
 activeanalysisdb   active_analysis_state                   batches     organization_id = ANY(:organizations)
 activeanalysisdb   autoconfig_runs                         batches     organization_id = ANY(:organizations) OR repository_id = ANY(:repositories)
